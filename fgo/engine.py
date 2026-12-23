@@ -63,7 +63,7 @@ def motion_obs(std,w,bg):
 
 
 def solve(times,imu,xy,conf,start,lag=20,*,field_map=None,mag=None,
-          field_mode='off',mag_bias=None,association='fixed'):
+          field_mode='off',mag_bias=None,association='fixed',gru=None):
     n = len(times)//10 - 19
     if lag<1 or n<1 or xy.shape!=(n,3,2) or conf.shape!=(n,3):
         raise ValueError('Expected three candidates per second after the first 20 s')
@@ -72,6 +72,16 @@ def solve(times,imu,xy,conf,start,lag=20,*,field_map=None,mag=None,
         or np.any((conf<0)|(conf>1))):
         raise ValueError('Invalid timestamps, IMU or candidate data')
     stamps = times[9::10]
+    alpha = np.full(n,np.nan)
+    scale = None
+    if gru is not None:
+        if field_mode!='delta':
+            raise ValueError('GRU requires delta')
+        from .gru import features
+        history = features(stamps,mag,imu)
+        def scale(k,g,s):
+            alpha[k-19] = gru(history,k,g,s)
+            return alpha[k-19]
     if field_mode not in ('off','vector','delta') or association not in ('fixed','mixture'):
         raise ValueError('Unknown field or association mode')
     bias = np.zeros(3) if mag_bias is None else np.asarray(mag_bias,float)
@@ -155,7 +165,7 @@ def solve(times,imu,xy,conf,start,lag=20,*,field_map=None,mag=None,
                 else:
                     previous = get(window.values,k-1)[0]
                     current = gt.Pose3(gt.Rot3(state[2]),state[0])
-                    extra,diag = build_field(k,field_mode,field_map,origin,previous,current,mag,bias)
+                    extra,diag = build_field(k,field_mode,field_map,origin,previous,current,mag,bias,scale)
                     status[t],gradient[t],field_sigma[t],residual[t] = diag
                     if extra is not None:
                         last_field = k
@@ -179,6 +189,9 @@ def solve(times,imu,xy,conf,start,lag=20,*,field_map=None,mag=None,
     if window is not None:
         for old in range(max(19,window.left),len(stamps)):
             publish(old,stamps[-1])
-    return dict(live=live,delayed=delayed,available=available,choice=choice,nis=nis,sigma=sigma,
+    if gru is None:
+        alpha[status=='used'] = 1.
+    return dict(field_alpha=alpha,field_effective_sigma=field_sigma*np.sqrt(alpha),
+                live=live,delayed=delayed,available=available,choice=choice,nis=nis,sigma=sigma,
                 alternatives=alternatives,delayed_choice=delayed_choice,field_status=status,
                 field_gradient=gradient,field_sigma=field_sigma,field_residual=residual)

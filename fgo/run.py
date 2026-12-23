@@ -82,10 +82,12 @@ def output_dir(run, args):
         suffix += "_bias-" + "_".join(repr(value) for value in args.mag_bias)
     if args.association != "fixed":
         suffix += f"_assoc-{args.association}"
+    if args.gru_seed is not None:
+        suffix += f"_gru{args.gru_seed}"
     return OUTPUT / "fgo" / f"{args.seed}_{args.start}_lag{args.lag}_{run}{suffix}"
 
 
-def replay(run, args, field_map):
+def replay(run, args, field_map, gru=None):
     source = OUTPUT / "navigation" / str(args.seed)
     candidates = read_columns(source / "candidates" / f"{run}_new.csv",
                               CANDIDATE_FIELDS, args.limit)
@@ -114,7 +116,7 @@ def replay(run, args, field_map):
     result = solve(
         times, imu, measurements[:, :, :2], measurements[:, :, 2], start, args.lag,
         field_map=field_map, mag=mag, field_mode=args.field,
-        mag_bias=np.asarray(args.mag_bias), association=args.association,
+        mag_bias=np.asarray(args.mag_bias), association=args.association, gru=gru,
     )
     gt = poses[199::10, 1:]
     live, delayed = result["live"], result["delayed"]
@@ -137,7 +139,7 @@ def replay(run, args, field_map):
     folder = output_dir(run, args)
     folder.mkdir(parents=True, exist_ok=False)
     diagnostics = ("field_status", "field_gradient", "field_sigma", "field_residual",
-                   "alternatives", "delayed_choice")
+                   "alternatives", "delayed_choice","field_alpha","field_effective_sigma")
     with (folder / "config.json").open("x", encoding="utf-8") as file:
         json.dump({**vars(args), "run": run}, file, indent=2, allow_nan=False)
         file.write("\n")
@@ -156,6 +158,9 @@ def replay(run, args, field_map):
         writer.writeheader()
         writer.writerows(summary)
     print(f"{run}: {folder}", flush=True)
+    a = result["field_alpha"]
+    if gru is not None and np.isfinite(a).any():
+        print("GRU alpha p10/50/90",np.nanpercentile(a,[10,50,90]))
     if args.field != "off":
         statuses, counts = np.unique(result["field_status"], return_counts=True)
         print("Field status " + ", ".join(f"{status}={count}" for status, count in
@@ -178,7 +183,14 @@ def main(argv=None):
     parser.add_argument("--field", choices=("off", "delta", "vector"), default="off")
     parser.add_argument("--mag-bias", type=float, nargs=3, metavar=("BX", "BY", "BZ"))
     parser.add_argument("--association", choices=("fixed", "mixture"), default="fixed")
+    parser.add_argument("--gru-seed",type=int)
     args = parser.parse_args(argv)
+    gru = None
+    if args.gru_seed is not None:
+        if args.field != "delta" or args.gru_seed<0:
+            parser.error("--gru-seed requires --field delta and a nonnegative seed")
+        from .gru import predictor
+        gru = predictor(args.gru_seed)
     if args.seed < 0 or args.lag < 1 or (args.limit is not None and args.limit < 1):
         parser.error("--seed must be nonnegative and --lag and --limit must be positive")
     if args.mag_bias is not None and args.field != "vector":
@@ -197,7 +209,7 @@ def main(argv=None):
 
         field_map = FieldMap.from_train()
     for run in runs:
-        replay(run, args, field_map)
+        replay(run, args, field_map, gru)
 
 
 if __name__ == "__main__":

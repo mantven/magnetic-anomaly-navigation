@@ -47,10 +47,12 @@ class FieldMap:
         self.tree = cKDTree(self.xy)
 
     @classmethod
-    def from_train(cls):
+    def from_train(cls,exclude=None):
         from repeatability.common import TRAIN, load
         rows = []
         for name in TRAIN:
+            if name==exclude:
+                continue
             r = load(name)
             # One median per spatial/heading bin per run. Stops must not
             # outweigh other passes merely because more samples were recorded.
@@ -115,7 +117,7 @@ def delta_factor(k, previous, current, measurement, sigma):
     return gt.CustomFactor(robust(3,sigma),[left,right],error)
 
 
-def build_field(k,mode,field_map,origin,previous,current,mag,bias):
+def build_field(k,mode,field_map,origin,previous,current,mag,bias,scale=None):
     # Return diagnostic values at the prior, before optimization. A rejected
     # measurement never changes the graph's topology during optimization.
     now = field_map.patch(origin,current)
@@ -139,6 +141,11 @@ def build_field(k,mode,field_map,origin,previous,current,mag,bias):
     if residual>4*sigma:
         return None,('outlier',*diag)
     if mode=='delta':
+        if scale is not None:
+            alpha = float(scale(k,gradient,sigma))
+            if not np.isfinite(alpha) or alpha<=0:
+                raise ValueError('Invalid covariance scale')
+            sigma *= np.sqrt(alpha)
         factor = delta_factor(k,old,now,measurement,sigma)
     else:
         factor = vector_factor(k,now,measurement,sigma)
