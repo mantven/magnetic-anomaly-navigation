@@ -84,6 +84,8 @@ def output_dir(run, args):
         suffix += f"_assoc-{args.association}"
     if args.gru_seed is not None:
         suffix += f"_gru{args.gru_seed}"
+    if args.experiment:
+        suffix += f"_{args.experiment}"
     return OUTPUT / "fgo" / f"{args.seed}_{args.start}_lag{args.lag}_{run}{suffix}"
 
 
@@ -117,6 +119,7 @@ def replay(run, args, field_map, gru=None):
         times, imu, measurements[:, :, :2], measurements[:, :, 2], start, args.lag,
         field_map=field_map, mag=mag, field_mode=args.field,
         mag_bias=np.asarray(args.mag_bias), association=args.association, gru=gru,
+        experiment=args.experiment,
     )
     gt = poses[199::10, 1:]
     live, delayed = result["live"], result["delayed"]
@@ -139,7 +142,7 @@ def replay(run, args, field_map, gru=None):
     folder = output_dir(run, args)
     folder.mkdir(parents=True, exist_ok=False)
     diagnostics = ("field_status", "field_gradient", "field_sigma", "field_residual",
-                   "alternatives", "delayed_choice","field_alpha","field_effective_sigma")
+                   "alternatives", "delayed_choice","field_alpha","field_effective_sigma","field_nis")
     with (folder / "config.json").open("x", encoding="utf-8") as file:
         json.dump({**vars(args), "run": run}, file, indent=2, allow_nan=False)
         file.write("\n")
@@ -159,8 +162,8 @@ def replay(run, args, field_map, gru=None):
         writer.writerows(summary)
     print(f"{run}: {folder}", flush=True)
     a = result["field_alpha"]
-    if gru is not None and np.isfinite(a).any():
-        print("GRU alpha p10/50/90",np.nanpercentile(a,[10,50,90]))
+    if (gru is not None or args.experiment) and np.isfinite(a).any():
+        print("Field alpha p10/50/90",np.nanpercentile(a,[10,50,90]))
     if args.field != "off":
         statuses, counts = np.unique(result["field_status"], return_counts=True)
         print("Field status " + ", ".join(f"{status}={count}" for status, count in
@@ -184,7 +187,10 @@ def main(argv=None):
     parser.add_argument("--mag-bias", type=float, nargs=3, metavar=("BX", "BY", "BZ"))
     parser.add_argument("--association", choices=("fixed", "mixture"), default="fixed")
     parser.add_argument("--gru-seed",type=int)
+    parser.add_argument("--experiment",choices=list("GHIJ"))
     args = parser.parse_args(argv)
+    if args.experiment and (args.field!='delta' or args.association!='fixed' or args.gru_seed is not None):
+        parser.error('G/H/I/J require --field delta, fixed association and no GRU')
     gru = None
     if args.gru_seed is not None:
         if args.field != "delta" or args.gru_seed<0:

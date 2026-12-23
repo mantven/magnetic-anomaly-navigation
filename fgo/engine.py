@@ -63,7 +63,7 @@ def motion_obs(std,w,bg):
 
 
 def solve(times,imu,xy,conf,start,lag=20,*,field_map=None,mag=None,
-          field_mode='off',mag_bias=None,association='fixed',gru=None):
+          field_mode='off',mag_bias=None,association='fixed',gru=None,experiment=None):
     n = len(times)//10 - 19
     if lag<1 or n<1 or xy.shape!=(n,3,2) or conf.shape!=(n,3):
         raise ValueError('Expected three candidates per second after the first 20 s')
@@ -73,7 +73,15 @@ def solve(times,imu,xy,conf,start,lag=20,*,field_map=None,mag=None,
         raise ValueError('Invalid timestamps, IMU or candidate data')
     stamps = times[9::10]
     alpha = np.full(n,np.nan)
+    field_nis = np.full(n,np.nan)
+    if experiment is not None and (experiment not in ('G','H','I','J') or
+            field_mode!='delta' or association!='fixed' or gru is not None):
+        raise ValueError('G/H/I/J require delta, fixed and no GRU')
     scale = None
+    if experiment in ('G','H','I'):
+        def scale(k,g,s):
+            alpha[k-19] = {'G':.5,'H':2.,'I':5.}[experiment]
+            return alpha[k-19]
     if gru is not None:
         if field_mode!='delta':
             raise ValueError('GRU requires delta')
@@ -165,7 +173,10 @@ def solve(times,imu,xy,conf,start,lag=20,*,field_map=None,mag=None,
                 else:
                     previous = get(window.values,k-1)[0]
                     current = gt.Pose3(gt.Rot3(state[2]),state[0])
-                    extra,diag = build_field(k,field_mode,field_map,origin,previous,current,mag,bias,scale)
+                    def record(value,multiplier,index=t):
+                        field_nis[index],alpha[index] = value,multiplier
+                    extra,diag = build_field(k,field_mode,field_map,origin,previous,current,mag,bias,
+                                             scale,record if experiment=='J' else None)
                     status[t],gradient[t],field_sigma[t],residual[t] = diag
                     if extra is not None:
                         last_field = k
@@ -174,7 +185,9 @@ def solve(times,imu,xy,conf,start,lag=20,*,field_map=None,mag=None,
             motion = motion_obs(steps[4][i],steps[5][i],state[3])
             # ESKF prediction seeds LM and gates candidates; it is not a
             # second measurement of motion. Feed back the entire posterior.
-            state = window.advance(k,state,samples,motion,fix,field_factor=extra,
+            adaptive = extra if experiment=='J' else None
+            state = window.advance(k,state,samples,motion,fix,adaptive=adaptive,
+                                   field_factor=None if adaptive is not None else extra,
                                    field_pair=field_mode=='delta',mixture=mix)
             if mix is not None:
                 j,_ = mix.select(get(window.values,k)[0])
@@ -189,9 +202,9 @@ def solve(times,imu,xy,conf,start,lag=20,*,field_map=None,mag=None,
     if window is not None:
         for old in range(max(19,window.left),len(stamps)):
             publish(old,stamps[-1])
-    if gru is None:
+    if gru is None and experiment is None:
         alpha[status=='used'] = 1.
-    return dict(field_alpha=alpha,field_effective_sigma=field_sigma*np.sqrt(alpha),
+    return dict(field_nis=field_nis,field_alpha=alpha,field_effective_sigma=field_sigma*np.sqrt(alpha),
                 live=live,delayed=delayed,available=available,choice=choice,nis=nis,sigma=sigma,
                 alternatives=alternatives,delayed_choice=delayed_choice,field_status=status,
                 field_gradient=gradient,field_sigma=field_sigma,field_residual=residual)

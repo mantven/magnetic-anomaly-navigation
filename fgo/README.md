@@ -1,5 +1,23 @@
 # ESKF и GTSAM на сохранённых магнитных гипотезах
 
+## Контрольные эксперименты G–J и графики RX
+
+~~~powershell
+docker compose build fgo
+docker compose run --rm fgo
+docker compose run --rm fgo python -m fgo.sweep --seed 71 --rx-only
+docker compose run --rm fgo python -m fgo.sweep --seed 71
+~~~
+
+Пакетный запуск использует lag 20, delta, fixed, оба старта. Для одного старта добавьте --start warm или --start cold. Готовые проходы C, G, H, I, J пропускаются после проверки числа строк. При незавершённом каталоге проверьте его и сохраните под другим именем перед повтором. Для F берутся готовые траектории GRU с тем же seed при наличии. Повторный запуск перерисует PNG и comparison.csv в output/fgo/plots для live и delayed.
+
+~~~powershell
+docker compose run --rm fgo python -m fgo.run --seed 71 --run RX --field delta --experiment J
+docker compose run --rm fgo python -m fgo.rx --seed 71 --start warm --track live
+~~~
+
+Отдельный запуск fgo.run требует свободного каталога. Для G, H, I множитель ковариации равен 0,5, 2, 5 соответственно. В J после стандартного отбора пары временно решается граф без текущего магнитного фактора. На этих позах вычисляются r, H = [−J₁, J₂] и совместная ковариация P двух Pose3 с перекрёстными блоками. В field_nis записывается rᵀ(HPHᵀ + σ²I)⁻¹r. Затем исходное окно оптимизируется с магнитной сигмой σ√α, где α = clip(field_nis/3, 1, 10). Это эвристика для трёх компонент. Исходный порог 4σ сохраняется. Поле nis относится к координатным кандидатам. Графики сравнивают общие эпохи scored, отсчёт времени начинается с первой строки траектории. Для delayed указано время состояния, а не публикации.
+
 ## Адаптивная ковариация GRU
 
 Из корня проекта в PowerShell при наличии Mag4D, output/imu и output/navigation/71 выполните по порядку
