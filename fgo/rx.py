@@ -1,6 +1,7 @@
 """Plot RX from saved runs only. Never rerun navigation."""
 import argparse
 import csv
+from io import BytesIO
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
@@ -46,10 +47,23 @@ def main(argv=None):
     if 'C' not in routes or len(routes)<2 or not mask.any():
         raise SystemExit('Need RX fixed delta C and another completed run on common timestamps')
     out = base/'plots'/(tag+'_'+args.track+'_gru'+str(args.gru_seed)+'_'+''.join(routes))
-    out.mkdir(parents=True,exist_ok=True)
+    original = out
+    version = 1
+    while True:
+        try:
+            out.mkdir(parents=True,exist_ok=False)
+            break
+        except FileExistsError:
+            version += 1
+            out = original.with_name(f'{original.name}_v{version}')
     def save(fig,name):
-        fig.savefig(out/(name+'.png'),dpi=200,bbox_inches='tight')
-        plt.close(fig)
+        try:
+            with BytesIO() as data:
+                fig.savefig(data,format='png',dpi=200,bbox_inches='tight')
+                with (out/(name+'.png')).open('xb') as dest:
+                    dest.write(data.getbuffer())
+        finally:
+            plt.close(fig)
     plt.rcParams.update({'font.size':10,'axes.spines.top':False,'axes.spines.right':False})
     fig,axes = plt.subplots(2,1,figsize=(13,7),sharex=True,layout='constrained')
     errors = {}

@@ -11,7 +11,8 @@ def main():
     parser.add_argument('--start',choices=['warm','cold','both'],default='both')
     parser.add_argument('--rx-only',action='store_true')
     args = parser.parse_args()
-    for start in (['warm','cold'] if args.start=='both' else [args.start]):
+    starts = ['warm','cold'] if args.start=='both' else [args.start]
+    for start in starts:
         for mode in 'CGHIJ':
             suffix = '' if mode=='C' else '_'+mode
             missing = []
@@ -35,6 +36,8 @@ def main():
                 if mode!='C':
                     cmd += ['--experiment',mode]
                 replay_main(cmd)
+    # Finish navigation for both starts before attempting any PNG exports.
+    for start in starts:
         for track in ('live','delayed'):
             plot(['--seed',str(args.seed),'--gru-seed',str(args.seed),'--start',start,'--track',track])
 

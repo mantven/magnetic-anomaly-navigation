@@ -1,5 +1,10 @@
 .git
 .env
+.env.*
+**/.venv
+**/*.db3
+**/*.pem
+**/*.key
 output
 Mag4D
 **/__pycache__
