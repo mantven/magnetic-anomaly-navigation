@@ -10,3 +10,13 @@ services:
       - ./output/navigation:/work/navigation
       - ./output/repeatability:/work/repeatability/results
     command: ["sh", "-ec", "python study/fit.py && python study/predict.py && python study/audit.py && python study/score.py"]
+  fgo:
+    profiles: ["fgo"]
+    build:
+      context: .
+      dockerfile: fgo/Dockerfile
+    volumes:
+      - "${MAG4D_DIR:-../Mag4D}:/work/Mag4D:ro"
+      - ./output/imu:/work/output/imu:ro
+      - ./output/navigation:/work/output/navigation:ro
+      - ./output/fgo:/work/output/fgo
