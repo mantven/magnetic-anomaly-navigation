@@ -142,13 +142,18 @@ class Window:
         self.params = gt.LevenbergMarquardtParams()
         self.params.setMaxIterations(6)
 
-    def advance(self, k, state, imu, motion, fix):
+    def advance(self, k, state, imu, motion, fix, *, field_factor=None, field_pair=False, mixture=None):
         if k != self.right+1:
             raise ValueError('Missing graph frame')
         self.edges[k] = links(k,imu,get(self.values,k-1)[2])
         self.obs[k] = [velocity_factor(k,*motion)]
         if fix is not None:
             self.obs[k].append(magnetic_factor(k,*fix))
+        if mixture is not None:
+            self.obs[k].append(mixture.factor(k))
+        if field_factor is not None:
+            # A delta must leave with the earlier of its two poses.
+            (self.edges if field_pair else self.obs)[k].append(field_factor)
         self.right = k
         insert(self.values,k,state)
         factors = [self.prior]+self.obs[self.left]

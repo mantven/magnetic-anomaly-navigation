@@ -1,10 +1,12 @@
 """Causal candidate selection and feedback into the existing Mag4D ESKF."""
 import numpy as np
+import gtsam as gt
+from .field import build_field, Mixture
 from ins.strapdown import blocks, propagate, exp
 from .window import Window, get
 
 
-def choose(state, xy, conf):
+def admissible(state, xy, conf):
     p, _, _, _, _, P = state
     choices = []
     for j,c in enumerate(conf):
@@ -17,6 +19,11 @@ def choose(state, xy, conf):
         if nis <= 11.83:
             cost = nis + np.linalg.slogdet(S)[1] - 2*np.log(c)
             choices.append((cost,j,nis,sigma))
+    return choices
+
+
+def choose(state, xy, conf):
+    choices = admissible(state,xy,conf)
     return min(choices)[1:] if choices else None
 
 
@@ -55,7 +62,8 @@ def motion_obs(std,w,bg):
     return np.array([speed,0.,0.]),np.array([.85,.35,.42])
 
 
-def solve(times,imu,xy,conf,start,lag=20):
+def solve(times,imu,xy,conf,start,lag=20,*,field_map=None,mag=None,
+          field_mode='off',mag_bias=None,association='fixed'):
     n = len(times)//10 - 19
     if lag<1 or n<1 or xy.shape!=(n,3,2) or conf.shape!=(n,3):
         raise ValueError('Expected three candidates per second after the first 20 s')
@@ -64,6 +72,14 @@ def solve(times,imu,xy,conf,start,lag=20):
         or np.any((conf<0)|(conf>1))):
         raise ValueError('Invalid timestamps, IMU or candidate data')
     stamps = times[9::10]
+    if field_mode not in ('off','vector','delta') or association not in ('fixed','mixture'):
+        raise ValueError('Unknown field or association mode')
+    bias = np.zeros(3) if mag_bias is None else np.asarray(mag_bias,float)
+    if field_mode!='off':
+        mag = np.asarray(mag,float)
+        if (field_map is None or mag.shape!=(len(stamps),3) or bias.shape!=(3,)
+                or not np.isfinite(mag).all() or not np.isfinite(bias).all()):
+            raise ValueError('Expected training map, one XYZ per second and XYZ bias')
     end = np.searchsorted(imu[:,0],stamps,side='right')-1
     first,steps = blocks(times[:len(stamps)*10],imu)
     stream = propagate(first,steps)
@@ -77,9 +93,21 @@ def solve(times,imu,xy,conf,start,lag=20):
     window = None
     streak = 0
     last = -100
+    last_field = -100
+    mixtures = {}
+    alternatives = np.zeros_like(choice)
+    delayed_choice = np.zeros_like(choice)
+    status = np.full(n,'off' if field_mode=='off' else 'unlocked',dtype='U16')
+    gradient,field_sigma,residual = np.full((3,n),np.nan)
     def output(k):
         pose = get(window.values,k)[0]
         return np.r_[origin+pose.translation()[:2],pose.rotation().yaw()]
+    def publish(old,stamp):
+        i = old-19
+        delayed[i] = output(old)
+        available[i] = stamp
+        mix = mixtures.pop(old,None)
+        delayed_choice[i] = choice[i] if mix is None else mix.ids[mix.select(get(window.values,old)[0])[0]]+1
     for k,stamp in enumerate(stamps):
         if k:
             state,_ = stream.send(state)
@@ -99,34 +127,58 @@ def solve(times,imu,xy,conf,start,lag=20):
                 origin = xy[t,0].copy()
                 sigma[t] = 1.5+9*(1-conf[t,0])
                 choice[t] = 1
+                alternatives[t] = 1
+                if field_mode!='off':
+                    status[t] = 'initial'
                 state = initialize(state,map_heading(origin),sigma[t],.5)
                 last = k
             window = Window(k,state,lag)
         else:
-            fix = None
+            fix = mix = extra = None
             if t>=0 and k-last>=4:
-                match = choose(state,xy[t]-origin,conf[t])
-                if match is not None:
-                    j,nis[t],sigma[t] = match
+                options = admissible(state,xy[t]-origin,conf[t])
+                alternatives[t] = len(options)
+                if options:
+                    j,nis[t],sigma[t] = min(options)[1:]
                     choice[t] = j+1
-                    fix = (xy[t,j]-origin,sigma[t])
+                    if association=='mixture':
+                        mix = Mixture(xy[t]-origin,conf[t],options)
+                        mixtures[k] = mix
+                    else:
+                        fix = (xy[t,j]-origin,sigma[t])
                     last = k
+            if t>=0 and field_mode!='off':
+                if k==last:
+                    status[t] = 'candidate'
+                elif field_mode=='delta' and k-max(last,last_field)<2:
+                    status[t] = 'spacing'
+                else:
+                    previous = get(window.values,k-1)[0]
+                    current = gt.Pose3(gt.Rot3(state[2]),state[0])
+                    extra,diag = build_field(k,field_mode,field_map,origin,previous,current,mag,bias)
+                    status[t],gradient[t],field_sigma[t],residual[t] = diag
+                    if extra is not None:
+                        last_field = k
             samples = imu[end[k-1]:end[k]+1]
             i = k*10-1
             motion = motion_obs(steps[4][i],steps[5][i],state[3])
             # ESKF prediction seeds LM and gates candidates; it is not a
             # second measurement of motion. Feed back the entire posterior.
-            state = window.advance(k,state,samples,motion,fix)
+            state = window.advance(k,state,samples,motion,fix,field_factor=extra,
+                                   field_pair=field_mode=='delta',mixture=mix)
+            if mix is not None:
+                j,_ = mix.select(get(window.values,k)[0])
+                choice[t],nis[t],sigma[t] = mix.ids[j]+1,mix.nis[j],mix.sd[j]
         if t>=0:
             live[t] = output(k)
         if k-window.left>=lag:
             old = window.left
             if old>=19:
-                delayed[old-19] = output(old)
-                available[old-19] = stamp
+                publish(old,stamp)
             window.retire()
     if window is not None:
         for old in range(max(19,window.left),len(stamps)):
-            delayed[old-19] = output(old)
-            available[old-19] = stamps[-1]
-    return dict(live=live,delayed=delayed,available=available,choice=choice,nis=nis,sigma=sigma)
+            publish(old,stamps[-1])
+    return dict(live=live,delayed=delayed,available=available,choice=choice,nis=nis,sigma=sigma,
+                alternatives=alternatives,delayed_choice=delayed_choice,field_status=status,
+                field_gradient=gradient,field_sigma=field_sigma,field_residual=residual)

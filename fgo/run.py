@@ -3,6 +3,7 @@
 import argparse
 import csv
 from itertools import islice
+import json
 from pathlib import Path
 
 import numpy as np
@@ -75,10 +76,16 @@ def score(method, t, gt, state, mask):
 
 def output_dir(run, args):
     suffix = f"_n{args.limit}" if args.limit is not None else ""
+    if args.field != "off":
+        suffix += f"_field-{args.field}"
+    if args.field == "vector":
+        suffix += "_bias-" + "_".join(repr(value) for value in args.mag_bias)
+    if args.association != "fixed":
+        suffix += f"_assoc-{args.association}"
     return OUTPUT / "fgo" / f"{args.seed}_{args.start}_lag{args.lag}_{run}{suffix}"
 
 
-def replay(run, args):
+def replay(run, args, field_map):
     source = OUTPUT / "navigation" / str(args.seed)
     candidates = read_columns(source / "candidates" / f"{run}_new.csv",
                               CANDIDATE_FIELDS, args.limit)
@@ -90,8 +97,11 @@ def replay(run, args):
                           ("timestamp", "x", "y"), n)
     basename = names[run] + ".csv"
     raw_limit = 10 * (19 + n) if args.limit is not None else None
-    times = np.loadtxt(DATA / "mag_datas" / basename, delimiter=",", skiprows=1,
-                       usecols=(0,), max_rows=raw_limit, ndmin=1)
+    mag_columns = (0,) if args.field == "off" else (0, 4, 5, 6)
+    magnetic = np.loadtxt(DATA / "mag_datas" / basename, delimiter=",", skiprows=1,
+                          usecols=mag_columns, max_rows=raw_limit, ndmin=2)
+    times = magnetic[:, 0]
+    mag = None if args.field == "off" else magnetic[9::10, 1:]
     poses = np.loadtxt(DATA / "poses" / basename, delimiter=",", skiprows=1,
                        usecols=(0, 2, 3, 11), max_rows=raw_limit, ndmin=2)
     np.testing.assert_array_equal(times, poses[:, 0])
@@ -101,7 +111,11 @@ def replay(run, args):
     imu = np.load(OUTPUT / "imu" / f"{run}.npy", allow_pickle=False)
     measurements = candidates[:, 1:].reshape(n, 3, 3)
     start = (poses[9, 1:3], poses[9, 3]) if args.start == "warm" else None
-    result = solve(times, imu, measurements[:, :, :2], measurements[:, :, 2], start, args.lag)
+    result = solve(
+        times, imu, measurements[:, :, :2], measurements[:, :, 2], start, args.lag,
+        field_map=field_map, mag=mag, field_mode=args.field,
+        mag_bias=np.asarray(args.mag_bias), association=args.association,
+    )
     gt = poses[199::10, 1:]
     live, delayed = result["live"], result["delayed"]
     available = result["available"]
@@ -122,21 +136,34 @@ def replay(run, args):
 
     folder = output_dir(run, args)
     folder.mkdir(parents=True, exist_ok=False)
+    diagnostics = ("field_status", "field_gradient", "field_sigma", "field_residual",
+                   "alternatives", "delayed_choice")
+    with (folder / "config.json").open("x", encoding="utf-8") as file:
+        json.dump({**vars(args), "run": run}, file, indent=2, allow_nan=False)
+        file.write("\n")
     with (folder / "trajectory.csv").open("x", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerow(("timestamp", "live_x", "live_y", "live_yaw", "delayed_x", "delayed_y",
                          "delayed_yaw", "available", "choice", "nis", "sigma", "single_x",
-                         "single_y", "scored"))
+                         "single_y", "scored", *diagnostics))
         for index in range(n):
             writer.writerow((sample_times[index], *live[index], *delayed[index], available[index],
                              result["choice"][index], result["nis"][index], result["sigma"][index],
-                             *single[index, 1:], int(mask[index])))
+                             *single[index, 1:], int(mask[index]),
+                             *(result[key][index] for key in diagnostics)))
     with (folder / "summary.csv").open("x", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=summary[0].keys())
         writer.writeheader()
         writer.writerows(summary)
     print(f"{run}: {folder}", flush=True)
+    if args.field != "off":
+        statuses, counts = np.unique(result["field_status"], return_counts=True)
+        print("Field status " + ", ".join(f"{status}={count}" for status, count in
+                                          zip(statuses, counts)), flush=True)
     for row in summary:
+        if not row["n"]:
+            print(f"{row['method']:8} 0/{n}  no common scored rows", flush=True)
+            continue
         print(f"{row['method']:8} {row['n']}/{n}  median={row['median_m']:.3f} m  "
               f"mean={row['mean_abs_m']:.3f} m  APE={row['ape_rmse_m']:.3f} m", flush=True)
 
@@ -148,16 +175,29 @@ def main(argv=None):
     parser.add_argument("--lag", type=int, default=20)
     parser.add_argument("--limit", type=int)
     parser.add_argument("--start", choices=("warm", "cold"), default="warm")
+    parser.add_argument("--field", choices=("off", "delta", "vector"), default="off")
+    parser.add_argument("--mag-bias", type=float, nargs=3, metavar=("BX", "BY", "BZ"))
+    parser.add_argument("--association", choices=("fixed", "mixture"), default="fixed")
     args = parser.parse_args(argv)
     if args.seed < 0 or args.lag < 1 or (args.limit is not None and args.limit < 1):
         parser.error("--seed must be nonnegative and --lag and --limit must be positive")
+    if args.mag_bias is not None and args.field != "vector":
+        parser.error("--mag-bias requires --field vector")
+    if args.mag_bias is not None and not np.isfinite(args.mag_bias).all():
+        parser.error("--mag-bias values must be finite")
+    args.mag_bias = tuple(float(value or 0) for value in (args.mag_bias or (0, 0, 0)))
     runs = TEST if args.run == "all" else [args.run]
     for run in runs:
         folder = output_dir(run, args)
         if folder.exists():
             parser.error(f"output directory already exists: {folder}")
+    field_map = None
+    if args.field != "off":
+        from .field import FieldMap
+
+        field_map = FieldMap.from_train()
     for run in runs:
-        replay(run, args)
+        replay(run, args, field_map)
 
 
 if __name__ == "__main__":

@@ -6,4 +6,4 @@ RUN pip install --no-cache-dir numpy==1.26.4 scipy==1.13.1 gtsam==4.2 evo==1.38.
 COPY ins/strapdown.py ins/
 COPY repeatability/common.py repeatability/
 COPY fgo/ fgo/
-CMD ["python","-m","unittest","fgo.test_engine","-v"]
+CMD ["python","-m","unittest","fgo.test_engine","fgo.test_field","-v"]
