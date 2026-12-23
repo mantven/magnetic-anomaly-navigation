@@ -6,17 +6,19 @@ from ins.strapdown import blocks, propagate, exp
 from .window import Window, get
 
 
-def admissible(state, xy, conf):
+def admissible(state, xy, conf, policy=None):
     p, _, _, _, _, P = state
     choices = []
     for j,c in enumerate(conf):
-        if c < .3:
+        if policy is not None and j and not policy.multi:
+            break
+        if c < (.3 if policy is None else policy.threshold):
             continue
-        sigma = 1.5 + 9*(1-c)
+        sigma = 1.5 + 9*(1-c) if policy is None else policy.sigma
         S = P[:2,:2]+np.eye(2)*sigma**2
         r = xy[j]-p[:2]
         nis = float(r @ np.linalg.solve(S,r))
-        if nis <= 11.83:
+        if policy is not None or nis <= 11.83:
             cost = nis + np.linalg.slogdet(S)[1] - 2*np.log(c)
             choices.append((cost,j,nis,sigma))
     return choices
@@ -63,7 +65,7 @@ def motion_obs(std,w,bg):
 
 
 def solve(times,imu,xy,conf,start,lag=20,*,field_map=None,mag=None,
-          field_mode='off',mag_bias=None,association='fixed',gru=None,experiment=None):
+          field_mode='off',mag_bias=None,association='fixed',gru=None,experiment=None,policy=None):
     n = len(times)//10 - 19
     if lag<1 or n<1 or xy.shape!=(n,3,2) or conf.shape!=(n,3):
         raise ValueError('Expected three candidates per second after the first 20 s')
@@ -153,8 +155,8 @@ def solve(times,imu,xy,conf,start,lag=20,*,field_map=None,mag=None,
             window = Window(k,state,lag)
         else:
             fix = mix = extra = None
-            if t>=0 and k-last>=4:
-                options = admissible(state,xy[t]-origin,conf[t])
+            if t>=0 and k-last>=(4 if policy is None else policy.interval):
+                options = admissible(state,xy[t]-origin,conf[t],policy)
                 alternatives[t] = len(options)
                 if options:
                     j,nis[t],sigma[t] = min(options)[1:]

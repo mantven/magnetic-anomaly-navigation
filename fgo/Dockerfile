@@ -8,4 +8,4 @@ RUN pip install --no-cache-dir matplotlib==3.10.1 numpy==1.26.4
 COPY ins/strapdown.py ins/
 COPY repeatability/common.py repeatability/
 COPY fgo/ fgo/
-CMD ["python","-m","unittest","fgo.test_engine","fgo.test_field","fgo.test_gru","fgo.test_controls","-v"]
+CMD ["python","-m","unittest","fgo.test_engine","fgo.test_field","fgo.test_gru","fgo.test_controls","fgo.test_anchors","-v"]
