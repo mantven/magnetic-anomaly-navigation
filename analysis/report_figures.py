@@ -24,14 +24,14 @@ save('cdf')
 fig=plt.figure(figsize=(6.47,2.32))
 g=a['RX_ref'];t=a['RX_time']/60
 b=fig.add_axes([.66,.215,.32,.635]);b.set_xlabel('Время, мин',labelpad=0);b.set_ylabel('Ошибка, м',labelpad=1);b.set_xlim(0,t[-1]);b.set_ylim(0,320)
-for j,(key,label,col) in enumerate([('cold','Холодный старт','#ac3b13'),('warm','Известный старт','#006759')]):
+for j,(key,label,col) in enumerate([('cold','XY и курс по карте','#ac3b13'),('warm','XY и курс заданы','#006759')]):
     z=a['RX_'+key+'_exclusive']
     ax=fig.add_axes([.075+j*.246,.215,.207,.635])
     ax.plot(g.real,g.imag,c='black',lw=1.8)
     ax.plot(z.real,z.imag,c=col,lw=.9,ls='--' if j==0 else '-')
     ax.set(xlim=(-365,65),ylim=(-335,235),xticks=[-300,-150,0],yticks=[-300,-150,0,150])
     ax.set_aspect('equal',adjustable='box')
-    ax.set_title(label,fontsize=10,pad=4)
+    ax.set_title(label,fontsize=8.5,pad=4)
     if j==0:ax.set_ylabel('Y, м',labelpad=1)
     else: ax.tick_params(labelleft=False)
     ax.set_xlabel('X, м',labelpad=0)

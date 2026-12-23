@@ -1,0 +1,15 @@
+id,run,split,duration_s,length_xy_1hz_m,end_to_start_m,within_5m_train_excl_self_pct
+F1,campus_day_fwd_01,train,1203.7,1361,3,100.0
+F4,campus_day_fwd_04,train,1291.9,1449,5,97.7
+F8,campus_day_fwd_08,validation,1181.2,1356,2,100.0
+F9,campus_day_fwd_09,test,1132.3,1352,3,100.0
+FN,campus_night_fwd_00,test,1117.2,1359,5,100.0
+R5,campus_day_rev_05,train,1299.1,1512,51,96.8
+R7,campus_day_rev_07,train,1234.9,1487,48,100.0
+RN,campus_night_rev_11,test,1224.4,1440,3,100.0
+C2,circle_day_fwd_rev_02,train,822.0,1093,111,99.9
+C6,circle_day_fwd_rev_06,train,763.0,878,207,100.0
+C10,circle_day_fwd_rev_10,test,993.2,1293,41,100.0
+CN,circle_night_fwd_rev_00,test,816.8,1036,134,100.0
+RX,campus_circle_night_rev_12,test,1406.2,1562,1,100.0
+L3,library_day_fwd_03,test,163.3,166,5,100.0

@@ -74,7 +74,9 @@ def main(argv=None):
         axes[0].plot(t,e,color=COLORS[key],lw=1.3,label=f'{key}   {np.nanmean(e**2)**.5:.2f} м')
         if key!='C':
             axes[1].plot(t,np.linalg.norm(p-routes['C'],axis=1),color=COLORS[key],label=key,lw=1.3)
-    axes[0].set_title(f'RX   /   {args.start}   /   {args.track}      •      APE RMSE на {mask.sum()} общих отсчётах')
+    initial = 'начальные XY и курс заданы' if args.start=='warm' else 'начальные XY и курс не заданы'
+    track = 'текущая оценка' if args.track=='live' else 'со сглаживанием'
+    axes[0].set_title(f'RX   /   {initial}   /   {track}      •      APE RMSE на {mask.sum()} общих отсчётах')
     axes[0].set_ylabel('Ошибка положения, м')
     axes[1].set_ylabel('Расстояние до оценки C, м')
     axes[1].set_xlabel('Время от первой эпохи, с')

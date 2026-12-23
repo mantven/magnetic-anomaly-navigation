@@ -54,14 +54,14 @@ def comparison():
             a.text(1.05,y,fmt(m,2 if m<10 else 1),transform=a.get_yaxis_transform(),va='center',weight='bold',color=c)
             if not j:a.text(-.06,y,name,transform=a.get_yaxis_transform(),ha='right',va='center')
         if not j:
-            for y,t,c in [(-1,'МАГНИТНАЯ КАРТА',blue),(4,'БИНС  /  ХОЛОДНЫЙ СТАРТ',orange),(8,'БИНС  /  ИЗВЕСТНЫЙ СТАРТ',teal)]:
+            for y,t,c in [(-1,'МАГНИТНАЯ КАРТА',blue),(4,'XY И КУРС НЕ ЗАДАНЫ',orange),(8,'XY И КУРС ЗАДАНЫ',teal)]:
                 a.text(-.06,y,t,transform=a.get_yaxis_transform(),ha='right',va='center',fontsize=9,weight='bold',color=c)
     save(fig,'comparison','Логарифмическая шкала. Левее — точнее. В режиме exclusive один кандидат может обновить только одну ветвь за шаг.')
 def distribution():
     fig=page(2,'Как часто ошибка укладывается в заданный радиус','Доля оценок с ошибкой до выбранного порога. Слева показаны первые 30 м, справа — крупные промахи.')
     keys=['NCC','STGRL_PF','cold_exclusive','warm_exclusive']
     colors=[gray,blue,orange,teal]
-    legend(fig,list(zip(['NCC','STGRL + PF','Три ESKF · холодный старт','Три ESKF · известный старт'],colors)))
+    legend(fig,list(zip(['NCC','STGRL + PF','ESKF · без исходных XY и курса','ESKF · с исходными XY и курсом'],colors)))
     for j in (0,1):
         a=fig.add_axes([.093+.473*j,.176,.389,.476])
         label(a,['Точность вблизи маршрута','Ошибки на всей шкале'][j])
@@ -78,14 +78,14 @@ def distribution():
             if not j:a.plot(10,float(summary[k]['within10_pct']),'o',color=c,ms=7,mec='white')
     save(fig,'distribution','Оба банка работают в режиме exclusive. В радиус 10 м попали 31,2% оценок NCC, 46,6% STGRL + PF, 70,9% и 76,0% оценок банков.')
 def trajectories():
-    fig=page(3,'Как стартовая привязка влияет на траекторию','Проход RX  /  seed 71  /  три ESKF в режиме exclusive. Масштаб и начало координат для обоих вариантов одинаковы.')
-    legend(fig,[('Опорная траектория',ink),('Холодный старт',orange),('Известный старт',teal)])
+    fig=page(3,'Как начальные координаты и курс влияют на траекторию','Проход RX  /  seed 71  /  три ESKF в режиме exclusive. Масштаб и начало координат для обоих вариантов одинаковы.')
+    legend(fig,[('Опорная траектория',ink),('Начальные XY и курс не заданы',orange),('Начальные XY и курс заданы',teal)])
     gt=data['RX_ref'];t=data['RX_time']/60
     curves=[data['RX_'+m+'_exclusive'] for m in ['cold','warm']]
     allz=np.concatenate([gt]+curves)
     for j,(z,col) in enumerate(zip(curves,[orange,teal])):
         a=fig.add_axes([.065+j*.286,.16,.237,.505])
-        label(a,['Холодный старт','Известный старт'][j]);a.grid()
+        label(a,['Начальные XY и курс не заданы','Начальные XY и курс заданы'][j]);a.grid()
         a.plot(gt.real,gt.imag,lw=3.6,c=ink);a.plot(z.real,z.imag,lw=1.3,c=col)
         a.scatter(0,0,s=55,c=ink,edgecolors='white',zorder=4)
         a.set_aspect('equal');a.set_xlim(allz.real.min()-21,allz.real.max()+21);a.set_ylim(allz.imag.min()-21,allz.imag.max()+21)
@@ -103,16 +103,16 @@ def routes():
         arr=np.array([[np.mean([float(r[key]) for r in rows if r['run']==run and r['mode']==m+'_exclusive']) for m in ['cold','warm']] for run in RUNS])
         cmap=LinearSegmentedColormap.from_list('heat',['#E6F5F2','#A5DED5','#FFE3B2','#DE7842','#982F25'])
         a.imshow(np.log10(np.maximum(1,arr)),aspect='auto',vmin=0,vmax=2.5,cmap=cmap)
-        a.set_xticks([0,1],['Холодный','Известный']);a.xaxis.tick_top()
+        a.set_xticks([0,1],['По карте','Заданы']);a.xaxis.tick_top()
         a.set_yticks(range(7),RUNS if j==0 else ['']*7)
         for (i,k),v in np.ndenumerate(arr):
             a.text(k,i,fmt(v),ha='center',va='center',size=12,weight='bold',color='white' if v>80 else ink)
         for i in range(6):a.axhline(i+.5,color='white',lw=2)
         a.axvline(.5,color='white',lw=2)
-    fig.text(.117,.128,'Стартовые условия указаны над столбцами. Более тёплый цвет соответствует большей ошибке.',size=11,color=gray)
+    fig.text(.117,.128,'Слева начальные координаты и курс определяются по карте, справа они заданы.',size=11,color=gray)
     save(fig,'routes','F9, FN, RN — кампус. C10 и CN — кольцевой маршрут. RX — комбинированный маршрут. L3 — библиотека.')
 def atlas():
-    fig=page(5,'Траектории на всех семи проходах','Три ESKF с известным стартом  /  режим exclusive  /  seed 71. Подпись у каждого маршрута показывает медиану ошибки.')
+    fig=page(5,'Траектории на всех семи проходах','Три ESKF с заданными XY и курсом  /  режим exclusive  /  seed 71. Подпись у каждого маршрута показывает медиану ошибки.')
     legend(fig,[('Опорная траектория',ink),('Оценка положения',teal)])
     for j,run in enumerate(RUNS):
         x=.045+(j%4)*.231
