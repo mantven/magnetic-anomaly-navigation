@@ -1,0 +1,75 @@
+from fit import *
+import numpy as np,csv
+from scipy.spatial.transform import Rotation
+from evo.core import metrics as em
+from evo.core.trajectory import PoseTrajectory3D
+from importlib.metadata import version
+from data import TEST,DATA
+RESULT=D/'results'
+TRAJ=RESULT/'tum'
+TRAJ.mkdir(exist_ok=True)
+def write(name,rows):
+    with (RESULT/(name+'.csv')).open('w',newline='',encoding='utf-8-sig') as file:
+        w=csv.DictWriter(file,fieldnames=rows[0]);w.writeheader();w.writerows(rows)
+def pose(t,a,path):
+    yaw=a[:,2]
+    quat=np.c_[np.cos(yaw/2),np.zeros((len(a),2)),np.sin(yaw/2)]
+    xyz=np.c_[a[:,:2],np.zeros(len(a))]
+    np.savetxt(TRAJ/(path+'.tum'),np.c_[t,xyz,quat[:,[1,2,3,0]]],fmt='%.12f')
+    return PoseTrajectory3D(xyz,quat,t)
+def errors(t,gt,a,name,reference):
+    est=pose(t,a,name)
+    vals=[]
+    for delta in [0,1,10]:
+        m=em.RPE(em.PoseRelation.translation_part,delta=delta,delta_unit=em.Unit.frames,all_pairs=True) if delta else em.APE(em.PoseRelation.translation_part)
+        m.process_data((reference,est))
+        assert len(m.error)==len(t)-delta
+        if not delta:check=np.linalg.norm(gt[:,:2]-a[:,:2],axis=1)
+        else:
+            def move(v):
+                xy=v[:,0]+1j*v[:,1]
+                return (xy[delta:]-xy[:-delta])*np.exp(-1j*v[:-delta,2])
+            check=abs(move(gt)-move(a))
+        np.testing.assert_allclose(m.error,check,rtol=0,atol=1.e-6)
+        vals.append(m.error)
+    return vals
+def metrics(vals):
+    e=vals[0]
+    return dict(n=len(e),mean_abs_m=e.mean(),median_m=np.median(e),p95_m=np.percentile(e,95),within10_pct=100*np.mean(e<=10),
+        ape_rmse_m=np.sqrt(np.mean(e**2)),rpe1_rmse_m=np.sqrt(np.mean(vals[1]**2)),rpe10_rmse_m=np.sqrt(np.mean(vals[2]**2)))
+def main():
+    grouped={};by_run=[]
+    for k in TEST:
+        raw=np.loadtxt(DATA/'poses'/(k+'.csv'),skiprows=1,delimiter=',')[199::10]
+        t=raw[:,0];gt=raw[:,[2,3,-1]]
+        ref=pose(t,gt,k+'_ref')
+        def add(meth,seed,arr):
+            val=errors(t,gt,arr,f'{k}_{meth}_{seed}',ref)
+            grouped.setdefault((meth,seed),[]).append(val)
+            by_run.append(dict(method=meth,seed=seed,run=k,**metrics(val)))
+        for seed in SEEDS:
+            z=np.load(RESULT/f'{seed}_{k}.npz')
+            np.testing.assert_array_equal(t,z['timestamp'])
+            for meth in ['NCC','STGRL','NCC_PF','STGRL_PF']:add(meth,seed,z[meth])
+        print('checked',k,flush=True)
+    write('by_run',by_run)
+    pooled=[]
+    for (m,s),v in grouped.items():
+        a=[np.concatenate(col) for col in zip(*v)]
+        assert list(map(len,a))==[6718,6711,6648]
+        pooled.append(dict(method=m,seed=s,**metrics(a)))
+    write('per_seed',pooled)
+    fields=list(pooled[0])[3:]
+    summary=[];routes=[]
+    for m in ['NCC','STGRL','NCC_PF','STGRL_PF']:
+        for k in (None,*TEST):
+            data=[r for r in (pooled if k is None else by_run) if r['method']==m and (k is None or k==r['run'])]
+            assert len(data)==3
+            row=dict(method=m,run=k or 'all',n=data[0]['n'])
+            for key in fields:
+                v=np.array([r[key] for r in data])
+                row[key]=v.mean();row[key+'_sd']=v.std(ddof=1)
+            (summary if k is None else routes).append(row)
+    write('summary',summary);write('route_summary',routes)
+    write('versions',[{k:version(k) for k in ['evo','numpy','torch','scipy','scikit-learn']}])
+if __name__=='__main__':main()

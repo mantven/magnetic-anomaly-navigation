@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.env
+output/
+Mag4D/
+study/results/
+study/models/
+fusion/imu/
+repeatability/results/

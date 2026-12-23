@@ -1,0 +1,7 @@
+.git
+.env
+output
+Mag4D
+**/__pycache__
+reference
+*.pdf
