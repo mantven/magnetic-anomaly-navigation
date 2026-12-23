@@ -129,5 +129,5 @@ def atlas():
     fig.text(.76,.284,'Как читать карты',weight='bold',size=13)
     fig.text(.76,.14,'X и Y указаны в метрах.\nНачало отсчёта — первая\nопорная точка. Масштаб\nподобран отдельно для\nкаждого прохода.',linespacing=1.45,color=gray)
     save(fig,'atlas','Линии соединяют соседние оценки раз в секунду. Для каждого прохода первые 20 секунд нужны для заполнения окна.')
-with PdfPages(D/'mag4d_figures.pdf') as pdf:
+with PdfPages(D/'mag4d_figures.pdf',metadata={'CreationDate':None,'ModDate':None}) as pdf:
     comparison();distribution();trajectories();routes();atlas()
