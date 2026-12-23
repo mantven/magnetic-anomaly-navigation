@@ -1,8 +1,12 @@
 # Магнитная локализация на Mag4D
 
+**[Итоговый отчёт, 4 страницы](report.pdf)** · [Исходный текст XeLaTeX](report.tex)
+
+Для сборки из корня репозитория выполните `xelatex -interaction=nonstopmode -halt-on-error report.tex`. Использованы Times New Roman, русский модуль babel и векторные графики tex/cdf.pdf и tex/tracks.pdf. При замене шрифта проверьте число страниц. Обновить рисунки из сохранённых данных можно командой `python analysis/report_figures.py`. Первый вариант отчёта сохранён отдельно.
+
 **Итоги Docker** · [Графики и пояснения](RESULTS.md) · [Пять графиков в PDF](figures/mag4d_figures.pdf) · [Сводка десяти методов](reference/docker/summary.csv) · [Все три запуска](reference/docker/per_seed.csv)
 
-[Первый отчёт о сопоставлении, без БИНС](report.pdf) · [Результаты](reference/summary.csv) · [Отдельные запуски](reference/per_seed.csv) · [Разбиение](reference/split.csv)
+[Первый отчёт о сопоставлении, без БИНС](tex/initial_study.pdf) · [Результаты](reference/summary.csv) · [Отдельные запуски](reference/per_seed.csv) · [Разбиение](reference/split.csv)
 
 **Расширенная система** описана в [NAVIGATION.md](NAVIGATION.md). Отдельная команда запускает обучение, граф, БИНС, один и три ESKF и расчёт evo. [Сохранённое сравнение фильтров](reference/navigation/summary.csv) относится к одному запуску. [Диагностика помех](motor_filter/README.md) использует отдельный синтетический опыт. Обученные на синтетике веса в навигации не применяются.
 
