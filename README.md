@@ -1,5 +1,7 @@
 # Магнитная локализация на Mag4D
 
+**Итоги Docker** · [Графики и пояснения](RESULTS.md) · [Пять графиков в PDF](figures/mag4d_figures.pdf) · [Сводка десяти методов](reference/docker/summary.csv) · [Все три запуска](reference/docker/per_seed.csv)
+
 [Первый отчёт о сопоставлении, без БИНС](report.pdf) · [Результаты](reference/summary.csv) · [Отдельные запуски](reference/per_seed.csv) · [Разбиение](reference/split.csv)
 
 **Расширенная система** описана в [NAVIGATION.md](NAVIGATION.md). Отдельная команда запускает обучение, граф, БИНС, один и три ESKF и расчёт evo. [Сохранённое сравнение фильтров](reference/navigation/summary.csv) относится к одному запуску. [Диагностика помех](motor_filter/README.md) использует отдельный синтетический опыт. Обученные на синтетике веса в навигации не применяются.
@@ -31,7 +33,7 @@ docker compose run --rm study evo_ape tum study/results/tum/campus_day_fwd_09_re
 docker compose run --rm study evo_rpe tum study/results/tum/campus_day_fwd_09_ref.tum study/results/tum/campus_day_fwd_09_STGRL_17.tum --delta 10 --delta_unit f --all_pairs
 ```
 
-На исходном запуске RMSE равны 281,400 и 231,499 м. Контрольные таблицы получены на Windows, Python 3.13, CPU. Версии основных библиотек см. reference/versions.csv. Сборка Linux и совпадение результатов требуют проверки. Различия численных библиотек могут влиять на выбор кандидатов. Для экономии памяти в контейнере обучение последовательное. Архивные траектории ESKF исключены из автономной поставки.
+На исходном запуске RMSE равны 281,400 и 231,499 м. Контрольные таблицы получены на Windows, Python 3.13, CPU. Версии основных библиотек см. reference/versions.csv. Итоги Linux смотрите в reference/docker/. Для STGRL + PF медиана составила 14,95 м в Docker и 15,78 м в Windows. Различия численных библиотек могут влиять на выбор кандидатов. Для экономии памяти в контейнере обучение последовательное. Архивные траектории ESKF исключены из автономной поставки.
 
 ## Дополнительный опыт с IMU
 

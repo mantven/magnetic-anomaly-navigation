@@ -4,4 +4,5 @@ output
 Mag4D
 **/__pycache__
 reference
+figures
 *.pdf
