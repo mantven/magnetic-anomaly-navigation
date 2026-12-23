@@ -7,4 +7,6 @@ services:
       - ./output/results:/work/study/results
       - ./output/imu:/work/fusion/imu
       - ./output/calibration:/work/calibration
+      - ./output/navigation:/work/navigation
+      - ./output/repeatability:/work/repeatability/results
     command: ["sh", "-ec", "python study/fit.py && python study/predict.py && python study/audit.py && python study/score.py"]

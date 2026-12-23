@@ -7,3 +7,10 @@ study/results/
 study/models/
 fusion/imu/
 repeatability/results/
+*/results/
+ins/*.pt
+ins/*.npz
+ins/*.npy
+motor_filter/demo*/
+navigation/
+!reference/navigation/
