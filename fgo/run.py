@@ -13,6 +13,7 @@ RESULT = ROOT/'study'/'results'
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--maps',action='store_true',help='Use matched NIM positions in the common graph')
     modes.add_argument('--implicit',action='store_true',help='Direct neural magnetic map factor')
     modes.add_argument('--soft', action='store_true', help='Compare NCC and STGRL with M5')
     modes.add_argument('--local',action='store_true',help='Run M0 through M6')
@@ -27,6 +28,18 @@ def main():
         first = np.loadtxt(DATA/'poses'/f'{route}.csv',skiprows=10,max_rows=1,delimiter=',')
         start = (first[2:4],first[-1])
         for seed in args.seed:
+            if args.maps:
+                folder = RESULT/'maps'
+                with np.load(folder/f'{seed}_{route}.npz') as data:
+                    np.testing.assert_array_equal(times[199::10], data['timestamp'])
+                    anchors = data['NIM'][:,:2]
+                    path, nis, used = solve(times,imu,anchors,start,**settings)
+                    tmp = folder/f'{seed}_{route}_fgo.tmp.npz'
+                    np.savez(tmp, timestamp=data['timestamp'], NIM_FGO=path, NIM_xy=anchors,
+                             NIM_nis=nis, NIM_accepted=used, digest=data['digest'])
+                    tmp.replace(folder/f'{seed}_{route}_fgo.npz')
+                    print(seed, name, 'NIM_FGO', int(used.sum()), len(used), flush=True)
+                continue
             if args.implicit:
                 from .implicit import run
                 run(RESULT/'implicit', seed, route, DATA/'mag_datas'/f'{route}.csv',

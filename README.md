@@ -98,6 +98,23 @@ docker compose run --rm study python -m study.overview
 docker compose run --rm study python -m study.plots --seed 71
 ~~~
 
+## Сравнение трёх карт с графом и без него
+
+После основного запуска и обучения карт командой study/implicit.py выполните
+
+~~~powershell
+docker compose build study fgo
+docker compose run --rm study python study/maps.py
+docker compose run --rm fgo python -m fgo.run --maps
+docker compose run --rm study python study/score.py --maps
+docker compose run --rm study python study/check.py maps
+docker compose run --rm study python -m study.plots --maps --seed 17 42 71
+~~~
+
+В output/main/results/maps сохраняются шесть методов. NCC, NIM и STGRL выбирают координаты конца 20-секундного окна. Варианты с суффиксом FGO передают эти же координаты в общий алгоритм ESKF и GTSAM. Для NCC и STGRL используются сохранённые результаты основного запуска. Оценка проверяет совпадение входных привязок и временных меток. В by_run.csv столбец fixes показывает число принятых привязок.
+
+Для NIM сеть вычисляет ожидаемый модуль поля вдоль шести обучающих проходов. Из этих значений получаются 6500 прогнозных профилей. Кандидатов отбирает тот же случайный лес по трём ячейкам. Затем нормированная корреляция сравнивает измеренный модуль с прогнозными профилями. Так проверяется NIM как источник координат. На этапе точного поиска NIM использует один канал, NCC и STGRL используют также векторные признаки. В отдельном опыте --implicit обозначение NIM_FGO относится к прямому фактору поля.
+
 ## Непрерывная магнитная карта (NIM)
 
 После основного эксперимента выполните из корня проекта

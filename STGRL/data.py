@@ -22,7 +22,7 @@ class Run:
 
 def windows(mag, angles=None):
     """Causal, non-overlapping 0.5 s blocks inside a 20 s sliding window."""
-    assert mag.shape[1] == 4
+    assert mag.shape[1] in (1, 4)
     if angles is not None:
         assert angles.shape == (len(mag),3)
         mag = np.column_stack((mag, angles[:,:2], np.sin(angles[:,2]), np.cos(angles[:,2])))

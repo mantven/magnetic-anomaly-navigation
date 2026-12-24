@@ -86,9 +86,15 @@ def draw(run, seed):
 def main():
     global ROOT, COLORS
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--implicit", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--implicit", action="store_true")
+    mode.add_argument("--maps", action="store_true")
     parser.add_argument("--seed",type=int,nargs="+",choices=[17,42,71],default=[71])
     args = parser.parse_args()
+    if args.maps:
+        ROOT = ROOT / "maps"
+        COLORS = {"NCC":"#ad4915", "NCC_FGO":"#893a9e", "NIM":"#cd2749",
+                  "NIM_FGO":"#006565", "STGRL":"#1661ae", "STGRL_FGO":"#407925"}
     if args.implicit:
         ROOT = ROOT / "implicit"
         COLORS = {k:v for k,v in COLORS.items() if k.endswith("_FGO")}

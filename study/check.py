@@ -36,13 +36,17 @@ def read(path):
         return list(csv.DictReader(f))
 
 
-def check_results():
+def check_results(maps=False):
     folder = ROOT/'study'/'results'
+    methods = METHODS
+    if maps:
+        folder = folder/'maps'
+        methods = ('NCC','NIM','STGRL','NCC_FGO','NIM_FGO','STGRL_FGO')
     rows = read(folder/'per_seed.csv')
     summary = read(folder/'summary.csv')
     if len(rows)!=18 or len(summary)!=6:
         raise SystemExit('Expected 18 runs and 6 summary rows')
-    for method in METHODS:
+    for method in methods:
         runs = [r for r in rows if r['method']==method]
         if sorted(int(r['seed']) for r in runs)!=[17,42,71]:
             raise SystemExit(f'Incorrect seeds for {method}')
@@ -62,6 +66,9 @@ def check_results():
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('stage',choices=['inputs','results'])
+    parser.add_argument('stage',choices=['inputs','results','maps'])
     args = parser.parse_args()
-    (check_inputs if args.stage=='inputs' else check_results)()
+    if args.stage == 'inputs':
+        check_inputs()
+    else:
+        check_results(args.stage == 'maps')
