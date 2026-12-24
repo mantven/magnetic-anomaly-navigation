@@ -43,5 +43,3 @@ docker compose run --rm study python study/check.py results
 - [Skog и др.](https://arxiv.org/abs/2602.14181) о локализации по пространственным изменениям поля.
 - [Saltus и др.](https://repository.library.noaa.gov/view/noaa/55655) о магнитных картах.
 - [GTSAM](https://github.com/borglab/gtsam) и [evo](https://github.com/MichaelGrupp/evo).
-
-Предыдущие эксперименты и черновик отчёта сохранены в ветке `research`.
