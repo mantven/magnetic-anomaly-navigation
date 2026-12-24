@@ -23,6 +23,7 @@ study/models/
 fusion/imu/
 repeatability/results/
 */results/
+!reference/results/
 ins/*.pt
 ins/*.npz
 ins/*.npy
