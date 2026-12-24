@@ -1,6 +1,7 @@
 from fit import *
 import numpy as np, joblib, torch
 from data import TRAIN,VALID,TEST,DATA,windows,normalize,robust_raw,features,load
+from particles import particles
 from network import Encoder,embed
 from train import search,write
 from threadpoolctl import threadpool_limits
@@ -45,6 +46,8 @@ def main():
                 z=embed(net,x) if meth=='STGRL' else ncc(mag)
                 idx,count=search(z,bank,m['cells'],top)
                 cost=clock()-start
+                pf = particles(z, bank, prob, m['cells'], m['lengths'], seed)
+                outputs[meth+'_PF'] = np.c_[xy[pf], yaw[pf]]
                 outputs[meth]=np.c_[xy[idx],yaw[idx]]
                 timing.append(dict(seed=seed,run=k,method=meth,n=len(t),epoch=int(m['epoch']),common_s=common,fine_s=cost,ms_per_fix=1000*(common+cost)/len(t)))
             np.savez(RESULT/f'{seed}_{k}.npz',**outputs)

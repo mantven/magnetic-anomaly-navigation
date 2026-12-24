@@ -42,10 +42,20 @@ class Selector:
         return self.selected[t]
 
 
-def compare(data, times, imu, start, settings, seed, name):
+def compare(data, times, imu, start, settings, seed, name, soft=False):
     tree = cKDTree(data["xy"])
     bank, query, anchors = data["bank"], data["query"], data["anchors"]
     outputs = {"timestamp":data["timestamp"]}
+    if soft:
+        for method, prefix in (("NCC_M5", "ncc_"), ("STGRL_M5", "")):
+            selector = Selector("M5", tree, data[prefix+"bank"], data[prefix+"query"])
+            path, nis, accepted = solve(times, imu, anchors, start, select=selector, **settings)
+            outputs[method] = path
+            outputs[method+"_accepted"] = accepted
+            outputs[method+"_nis"] = nis
+            outputs[method+"_xy"] = selector.selected
+            print(seed, name, method, int(accepted.sum()), "fixes", flush=True)
+        return outputs
     for mode in ("M0","M1","M2","M3","M4","M5","M6"):
         select = None if mode == "M0" else Selector(mode, tree, bank, query)
         path, nis, accepted = solve(times, imu, anchors, start, select=select, **settings)

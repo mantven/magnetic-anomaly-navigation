@@ -12,7 +12,9 @@ RESULT = ROOT/'study'/'results'
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--local',action='store_true',help='Run M0 through M6')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--soft', action='store_true', help='Compare NCC and STGRL with M5')
+    modes.add_argument('--local',action='store_true',help='Run M0 through M6')
     parser.add_argument('--run',choices=['all',*TEST],default='all')
     parser.add_argument('--seed',type=int,choices=[17,42,71],nargs='+',default=[17,42,71])
     args = parser.parse_args()
@@ -24,12 +26,15 @@ def main():
         first = np.loadtxt(DATA/'poses'/f'{route}.csv',skiprows=10,max_rows=1,delimiter=',')
         start = (first[2:4],first[-1])
         for seed in args.seed:
-            if args.local:
+            if args.local or args.soft:
                 from .local import compare
                 folder = RESULT / 'local'
                 with np.load(folder / f'{seed}_{route}.npz') as data:
                     np.testing.assert_array_equal(times[199::10], data['timestamp'])
-                    results = compare(data, times, imu, start, settings, seed, name)
+                    results = compare(data, times, imu, start, settings, seed, name, soft=args.soft)
+                if args.soft:
+                    folder = RESULT / "soft"
+                    folder.mkdir(exist_ok=True)
                 tmp = folder / f'{seed}_{route}_paths.tmp.npz'
                 np.savez(tmp, **results)
                 tmp.replace(folder / f'{seed}_{route}_paths.npz')

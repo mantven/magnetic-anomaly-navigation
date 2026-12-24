@@ -38,9 +38,16 @@ def metrics(vals):
     e=vals[0]
     return dict(n=len(e),mean_abs_m=e.mean(),median_m=np.median(e),p95_m=np.percentile(e,95),within10_pct=100*np.mean(e<=10),
         ape_rmse_m=np.sqrt(np.mean(e**2)),rpe1_rmse_m=np.sqrt(np.mean(vals[1]**2)),rpe10_rmse_m=np.sqrt(np.mean(vals[2]**2)))
-def main(with_graph, local=False):
+def main(with_graph, local=False, soft=False):
     global RESULT, TRAJ
-    methods = ('NCC','STGRL','NCC_FGO','STGRL_FGO') if with_graph else ('NCC','STGRL')
+    methods = ('NCC','STGRL','NCC_PF','STGRL_PF')
+    if with_graph:
+        methods += ('NCC_FGO','STGRL_FGO')
+    if soft:
+        RESULT = RESULT / 'soft'
+        TRAJ = RESULT / 'tum'
+        TRAJ.mkdir(exist_ok=True)
+        methods = ('NCC_FGO','STGRL_FGO','NCC_M5','STGRL_M5')
     if local:
         RESULT = RESULT / 'local'
         TRAJ = RESULT / 'tum'
@@ -56,6 +63,18 @@ def main(with_graph, local=False):
             grouped.setdefault((meth,seed),[]).append(val)
             by_run.append(dict(method=meth,seed=seed,run=k,**metrics(val)))
         for seed in SEEDS:
+            if soft:
+                with np.load(RESULT / f'{seed}_{k}_paths.npz') as paths, \
+                     np.load(RESULT.parent / f'{seed}_{k}_fgo.npz') as graph, \
+                     np.load(RESULT.parent / f'{seed}_{k}.npz') as raw:
+                    for data in (paths, graph, raw):
+                        np.testing.assert_array_equal(t, data['timestamp'])
+                    for method in ('NCC','STGRL'):
+                        np.testing.assert_array_equal(raw[method][:,:2], graph[method+'_xy'])
+                    for method in methods:
+                        source = paths if method.endswith('_M5') else graph
+                        add(method, seed, source[method])
+                continue
             if local:
                 with np.load(RESULT / f'{seed}_{k}_paths.npz') as z:
                     np.testing.assert_array_equal(t, z['timestamp'])
@@ -68,16 +87,18 @@ def main(with_graph, local=False):
                         row['empty'] = int((z[method+'_count']==0).sum()) if method!='M0' else 0
                 continue
             with np.load(RESULT/f'{seed}_{k}.npz') as z:
+                if 'NCC_PF' not in z or 'STGRL_PF' not in z:
+                    raise SystemExit('Run python study/predict.py with the current models first')
                 anchors = {m:z[m][:,:2] for m in methods[:2]}
                 np.testing.assert_array_equal(t,z['timestamp'])
-                for meth in methods[:2]:
+                for meth in methods[:4]:
                     add(meth,seed,z[meth])
             if with_graph:
                 with np.load(RESULT/f'{seed}_{k}_fgo.npz') as z:
                     for m,xy in anchors.items():
                         np.testing.assert_array_equal(xy,z[m+'_xy'],err_msg='Predictions changed. Run fgo again.')
                     np.testing.assert_array_equal(t,z['timestamp'])
-                    for meth in methods[2:]:
+                    for meth in methods[4:]:
                         add(meth,seed,z[meth])
         print('checked',k,flush=True)
     write('by_run',by_run)
@@ -105,5 +126,6 @@ if __name__=='__main__':
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--with-graph', action='store_true')
     modes.add_argument('--local', action='store_true')
+    modes.add_argument('--soft', action='store_true')
     args = parser.parse_args()
-    main(args.with_graph, args.local)
+    main(args.with_graph, args.local, args.soft)

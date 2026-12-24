@@ -16,6 +16,7 @@ from repeatability.common import names, TEST
 
 ROOT = Path(__file__).resolve().parent / "results"
 COLORS = {"NCC": "#ad4915", "STGRL": "#1661ae",
+          "NCC_PF": "#996700", "STGRL_PF": "#335562",
           "NCC_FGO": "#893a9e", "STGRL_FGO": "#00765f"}
 
 
@@ -46,14 +47,14 @@ def measure(ref, tr, delta):
 def draw(run, seed):
     tracks = load(run, seed)
     ref = tracks["Эталон"]
-    fig = plt.figure(figsize=(16,10), layout="constrained")
-    grid = fig.add_gridspec(3, 4, height_ratios=[1,1,1.05])
+    fig = plt.figure(figsize=(18,13), layout="constrained")
+    grid = fig.add_gridspec(4, 4, height_ratios=[1,1,1,1.05])
     fig.suptitle(f"{run}   /   {names[run]}     •     seed {seed}     •     {len(ref.timestamps)} точек",
                  fontsize=17, weight="bold")
-    overview = fig.add_subplot(grid[:2,:2])
+    overview = fig.add_subplot(grid[:3,:2])
     overview.set_title("Все методы и эталон", weight="bold")
-    panels = [fig.add_subplot(grid[i//2,2+i%2]) for i in range(4)]
-    bottom = grid[2,:].subgridspec(1,3)
+    panels = [fig.add_subplot(grid[i//2,2+i%2]) for i in range(6)]
+    bottom = grid[3,:].subgridspec(1,3)
     errors = [fig.add_subplot(bottom[j]) for j in range(3)]
     for ax,(method,color) in zip(panels,COLORS.items()):
         tr = tracks[method]
@@ -73,7 +74,7 @@ def draw(run, seed):
         ax.set_xlabel("X, м")
         ax.set_ylabel("Y, м")
         ax.tick_params(labelsize=8)
-    fig.legend(*overview.get_legend_handles_labels(),loc="outside lower center",ncol=5,fontsize=11)
+    fig.legend(*overview.get_legend_handles_labels(),loc="outside lower center",ncol=7,fontsize=11)
     for ax,title in zip(errors,("APE","RPE за 1 шаг","RPE за 10 шагов")):
         ax.set_xscale("symlog",linthresh=1)
         ax.set(xlim=(0,None),ylim=(0,101),xlabel="Ошибка, м",ylabel="Доля ошибок ≤ X, %")

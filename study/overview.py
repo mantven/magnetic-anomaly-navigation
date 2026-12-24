@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / ("study/results" if ROOT == Path("/work") else "output/main/results")
 OUT = DATA / "plots"
 COLORS = {"NCC": "#ad4915", "STGRL": "#1661ae",
+          "NCC_PF": "#996700", "STGRL_PF": "#335562",
           "NCC_FGO": "#893a9e", "STGRL_FGO": "#00765f"}
 
 
@@ -22,8 +23,8 @@ def main():
         rows = list(csv.DictReader(stream))
     plt.rcParams.update({"font.size": 11, "axes.spines.top": False,
                          "axes.spines.right": False, "axes.axisbelow": True})
-    bars, panels = plt.subplots(1, 2, figsize=(12, 4.6), layout="constrained")
-    curves, ax = plt.subplots(figsize=(10, 5), layout="constrained")
+    bars, panels = plt.subplots(1, 3, figsize=(17, 4.6), layout="constrained")
+    curves, ax = plt.subplots(figsize=(10, 5.4), layout="constrained")
     fields = ["median_m", "mean_abs_m", "ape_rmse_m"]
     for i, (method, color) in enumerate(COLORS.items()):
         group = [row for row in rows if row["method"] == method]
@@ -54,7 +55,7 @@ def main():
         e = np.sort(np.concatenate(errors))
         ax.step(e, 100 * np.arange(1, len(e)+1) / len(e), where="post",
                 color=color, lw=2.2, label=f"{label}   {100*np.mean(e <= 10):.1f}% ≤ 10 м")
-    for panel, title in zip(panels, ["Поиск по карте", "Поиск по карте с IMU и графом"]):
+    for panel, title in zip(panels, ["Поиск по карте", "Фильтр частиц", "Поиск по карте с IMU и графом"]):
         panel.set_title(title, pad=12)
         panel.set_xticks(range(3), ["Медиана", "Средняя", "APE RMSE"])
         panel.set_ylabel("Ошибка, м")
@@ -71,6 +72,16 @@ def main():
     ax.grid(alpha=.22)
     ax.legend(loc="lower right")
     curves.savefig(OUT / "error_distribution.png", dpi=180)
+    # Generate LaTeX rows from the same three runs as the plots.
+    lines = []
+    for method in COLORS:
+        group = [r for r in rows if r["method"] == method]
+        columns = [method.replace("_PF", " + PF").replace("_FGO", " + граф")]
+        for key in ("mean_abs_m", "median_m", "ape_rmse_m", "rpe1_rmse_m", "rpe10_rmse_m"):
+            values = np.array([float(r[key]) for r in group])
+            columns.append(f"{values.mean():.2f}±{values.std(ddof=1):.2f}".replace(".", ","))
+        lines.append(" & ".join(columns) + r"\\")
+    (OUT / "methods.tex").write_text("\n".join(lines)+"\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

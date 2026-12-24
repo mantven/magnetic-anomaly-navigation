@@ -7,7 +7,7 @@ from pathlib import Path
 from statistics import mean, stdev
 
 ROOT = Path(__file__).resolve().parents[1]
-METHODS = ('NCC','STGRL','NCC_FGO','STGRL_FGO')
+METHODS = ('NCC','STGRL','NCC_PF','STGRL_PF','NCC_FGO','STGRL_FGO')
 METRICS = ('mean_abs_m','median_m','p95_m','within10_pct',
            'ape_rmse_m','rpe1_rmse_m','rpe10_rmse_m')
 
@@ -40,8 +40,8 @@ def check_results():
     folder = ROOT/'study'/'results'
     rows = read(folder/'per_seed.csv')
     summary = read(folder/'summary.csv')
-    if len(rows)!=12 or len(summary)!=4:
-        raise SystemExit('Expected 12 runs and 4 summary rows')
+    if len(rows)!=18 or len(summary)!=6:
+        raise SystemExit('Expected 18 runs and 6 summary rows')
     for method in METHODS:
         runs = [r for r in rows if r['method']==method]
         if sorted(int(r['seed']) for r in runs)!=[17,42,71]:
