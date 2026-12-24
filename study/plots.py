@@ -1,6 +1,7 @@
 """Compare existing TUM exports without retraining or aligning estimates."""
 import argparse
 from pathlib import Path
+from itertools import count
 
 import numpy as np
 from evo.core import metrics
@@ -88,8 +89,15 @@ def main():
     plt.rcParams.update({"font.family":"DejaVu Sans","axes.facecolor":"#f6f8fa",
                          "axes.grid":True,"grid.color":"#dce2e8","grid.linewidth":.6})
     for seed in args.seed:
-        folder = ROOT / "plots" / str(seed)
-        folder.mkdir(parents=True,exist_ok=True)
+        # Reserve a fresh directory even when a Windows viewer locks prior files.
+        for i in count():
+            folder = ROOT / "plots" / (str(seed) if i == 0 else f"{seed}_{i}")
+            try:
+                folder.mkdir(parents=True)
+                break
+            except FileExistsError:
+                continue
+        print(f"Output: output/main/results/plots/{folder.name}", flush=True)
         with PdfPages(folder / "comparison.pdf") as pdf:
             for run in TEST:
                 fig = draw(run,seed)
