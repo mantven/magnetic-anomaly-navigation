@@ -1,4 +1,5 @@
 from fit import *
+import argparse
 import numpy as np,csv
 from scipy.spatial.transform import Rotation
 from evo.core import metrics as em
@@ -37,7 +38,8 @@ def metrics(vals):
     e=vals[0]
     return dict(n=len(e),mean_abs_m=e.mean(),median_m=np.median(e),p95_m=np.percentile(e,95),within10_pct=100*np.mean(e<=10),
         ape_rmse_m=np.sqrt(np.mean(e**2)),rpe1_rmse_m=np.sqrt(np.mean(vals[1]**2)),rpe10_rmse_m=np.sqrt(np.mean(vals[2]**2)))
-def main():
+def main(with_graph):
+    methods = ('NCC','STGRL','NCC_FGO','STGRL_FGO') if with_graph else ('NCC','STGRL')
     grouped={};by_run=[]
     for k in TEST:
         raw=np.loadtxt(DATA/'poses'/(k+'.csv'),skiprows=1,delimiter=',')[199::10]
@@ -48,9 +50,18 @@ def main():
             grouped.setdefault((meth,seed),[]).append(val)
             by_run.append(dict(method=meth,seed=seed,run=k,**metrics(val)))
         for seed in SEEDS:
-            z=np.load(RESULT/f'{seed}_{k}.npz')
-            np.testing.assert_array_equal(t,z['timestamp'])
-            for meth in ['NCC','STGRL','NCC_PF','STGRL_PF']:add(meth,seed,z[meth])
+            with np.load(RESULT/f'{seed}_{k}.npz') as z:
+                anchors = {m:z[m][:,:2] for m in methods[:2]}
+                np.testing.assert_array_equal(t,z['timestamp'])
+                for meth in methods[:2]:
+                    add(meth,seed,z[meth])
+            if with_graph:
+                with np.load(RESULT/f'{seed}_{k}_fgo.npz') as z:
+                    for m,xy in anchors.items():
+                        np.testing.assert_array_equal(xy,z[m+'_xy'],err_msg='Predictions changed. Run fgo again.')
+                    np.testing.assert_array_equal(t,z['timestamp'])
+                    for meth in methods[2:]:
+                        add(meth,seed,z[meth])
         print('checked',k,flush=True)
     write('by_run',by_run)
     pooled=[]
@@ -61,7 +72,7 @@ def main():
     write('per_seed',pooled)
     fields=list(pooled[0])[3:]
     summary=[];routes=[]
-    for m in ['NCC','STGRL','NCC_PF','STGRL_PF']:
+    for m in methods:
         for k in (None,*TEST):
             data=[r for r in (pooled if k is None else by_run) if r['method']==m and (k is None or k==r['run'])]
             assert len(data)==3
@@ -72,4 +83,7 @@ def main():
             (summary if k is None else routes).append(row)
     write('summary',summary);write('route_summary',routes)
     write('versions',[{k:version(k) for k in ['evo','numpy','torch','scipy','scikit-learn']}])
-if __name__=='__main__':main()
+if __name__=='__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--with-graph', action='store_true')
+    main(parser.parse_args().with_graph)

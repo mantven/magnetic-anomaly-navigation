@@ -7,7 +7,7 @@ from pathlib import Path
 from statistics import mean, stdev
 
 ROOT = Path(__file__).resolve().parents[1]
-METHODS = ('NCC','STGRL','NCC_PF','STGRL_PF')
+METHODS = ('NCC','STGRL','NCC_FGO','STGRL_FGO')
 METRICS = ('mean_abs_m','median_m','p95_m','within10_pct',
            'ape_rmse_m','rpe1_rmse_m','rpe10_rmse_m')
 
@@ -40,7 +40,6 @@ def check_results():
     folder = ROOT/'study'/'results'
     rows = read(folder/'per_seed.csv')
     summary = read(folder/'summary.csv')
-    reference = read(ROOT/'reference'/'docker'/'study_summary.csv')
     if len(rows)!=12 or len(summary)!=4:
         raise SystemExit('Expected 12 runs and 4 summary rows')
     for method in METHODS:
@@ -48,7 +47,6 @@ def check_results():
         if sorted(int(r['seed']) for r in runs)!=[17,42,71]:
             raise SystemExit(f'Incorrect seeds for {method}')
         total, = [r for r in summary if r['method']==method]
-        ref, = [r for r in reference if r['method']==method]
         if any(int(r['n'])!=6718 for r in runs+[total]):
             raise SystemExit(f'Incorrect coverage for {method}')
         for key in METRICS:
@@ -58,9 +56,8 @@ def check_results():
             for field,value in [(key,mean(values)),(key+'_sd',stdev(values))]:
                 if not math.isclose(value,float(total[field]),rel_tol=1e-8,abs_tol=1e-8):
                     raise SystemExit(f'Inconsistent aggregation: {method} {field}')
-            print(f'{method:10} {key:15} {mean(values):9.4f} +/- {stdev(values):8.4f}  '
-                  f'difference from Docker reference {mean(values)-float(ref[key]):+.4f}')
-    print('Coverage, seeds and aggregation OK. Review reference differences above.')
+            print(f'{method:10} {key:15} {mean(values):9.4f} +/- {stdev(values):8.4f}')
+    print('Coverage, seeds and aggregation OK.')
 
 
 if __name__=='__main__':

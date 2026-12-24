@@ -94,25 +94,3 @@ for ax,(k,title) in zip(axes,[('C10','C10   /   кольцо'),('RX','RX   /   �
 fig.text(.06,.045,'C10 и RX показаны в одних координатах. Для L3 начало координат перенесено к библиотеке.',size=10)
 fig.savefig(FIG/'details.png',dpi=150)
 plt.close(fig)
-
-metrics=read(P/'docker'/'study_route_summary.csv')
-test=IDS[7:]
-fig,axes=plt.subplots(1,2,figsize=(12,5))
-fig.subplots_adjust(left=.07,right=.97,top=.74,bottom=.12,wspace=.21)
-fig.text(.07,.92,'Как меняется ошибка от прохода к проходу',size=19,weight='bold')
-for j,(method,color) in enumerate([('NCC_PF','#b15b24'),('STGRL_PF','#12678b')]):
-    fig.text(.07+.22*j,.84,method.replace('_',' + '),color=color,weight='bold',size=12)
-    data={r['run']:r for r in metrics if r['method']==method}
-    for ax,key,title in zip(axes,['median_m','ape_rmse_m'],['Медиана, м','APE RMSE, м']):
-        x=np.array([float(data[names[k]][key]) for k in test])
-        sd=np.array([float(data[names[k]][key+'_sd']) for k in test])
-        ax.errorbar(x,np.arange(7)+.18*j-.09,xerr=sd,fmt='o',capsize=3,color=color)
-        ax.set_yticks(range(7),test)
-        ax.set_title(title,loc='left',weight='bold')
-        ax.grid(axis='x',alpha=.2)
-        ax.spines[:].set_visible(False)
-for ax in axes:
-    ax.invert_yaxis()
-    ax.set_xlim(left=min(0,ax.get_xlim()[0]))
-fig.text(.07,.035,'Точка — среднее по трём запускам. Отрезок — одно выборочное стандартное отклонение.',size=10)
-fig.savefig(FIG/'pass_errors.png',dpi=160)

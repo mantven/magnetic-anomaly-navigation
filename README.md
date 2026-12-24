@@ -1,65 +1,47 @@
-# Магнитная навигация на открытом воздухе
+# Магнитная навигация на Mag4D
 
-Можно ли определить, где находится робот, если он второй раз проходит по той же дороге? В этом эксперименте карта строится по шести записям Mag4D. На семи других записях алгоритм каждую секунду ищет участок карты, похожий на последние 20 секунд измерений магнитометра.
+Задача — восстановить путь по кампусу по последовательности измерений магнитного поля. Карта составлена по шести проходам, один проход выделен для настройки, семь для теста. [Схемы маршрутов](ROUTES.md) показывают, где пути совпадают и где меняется направление движения.
 
-[Маршруты и разбиение](ROUTES.md) · [Результаты по проходам](RESULTS.md) · [Исходные данные на Google Drive](https://drive.google.com/drive/folders/1YgUxenHZjgz9bjAwdhSYjNauoHeONKDN?usp=drive_link)
+| Метод | Как получается положение |
+|---|---|
+| NCC | Нормированная корреляция магнитных окон |
+| STGRL | Сходство признаков окон, полученных сиамской сетью |
+| NCC_FGO | Привязки NCC, инерциальный прогноз ESKF и граф GTSAM |
+| STGRL_FGO | Привязки STGRL, тот же прогноз и граф |
 
-## Что сравнивается
+В обоих методах случайный лес выбирает три наиболее вероятные ячейки размером 80 × 80 м. Внутри них алгоритм ищет похожее окно длиной 200 отсчётов (около 20 с). В адаптации [STGRL, Luo и др.](https://doi.org/10.1088/1361-6501/ad8cf5) ячейки заменяют классы дорог. Сеть не получает эталонный курс тестового прохода.
 
-В обоих вариантах случайный лес оценивает вероятности ячеек карты размером 80 × 80 м. Для точного поиска используются нормированная корреляция (NCC) или сиамская сеть с Transformer Encoder. Сеть реализована по описанию [STGRL, Luo и др.](https://doi.org/10.1088/1361-6501/ad8cf5). Вместо классов дорог используются ячейки. Углы из эталонной траектории не подаются в сеть. Отдельно проверяется влияние фильтра частиц (PF).
-
-| Сопоставление с PF | Средняя ошибка, м | Медиана, м | APE RMSE, м |
-|---|---:|---:|---:|
-| NCC | 115,67 ± 4,76 | 32,59 ± 5,85 | 186,67 ± 4,81 |
-| STGRL | 95,19 ± 6,11 | 14,95 ± 0,49 | 165,02 ± 8,34 |
-
-Средняя ошибка снизилась на 17,7 %. На отдельных участках алгоритм выбирает похожий магнитный профиль в другой части кампуса. Поэтому даже при медиане 14,95 м средняя ошибка достигает 95,19 м. В таблице приведены среднее и выборочное стандартное отклонение трёх запусков по 6 718 оценок.
-
-![Медиана и APE по семи тестовым проходам](figures/pass_errors.png)
+Для двух вариантов с графом задаются начальные координаты и курс из эталонной записи. Дальше используются IMU и магнитные привязки. Чтобы оценить вклад сети, сравнивайте NCC со STGRL и отдельно NCC_FGO со STGRL_FGO. [Устройство графа](fgo/README.md) · [Метрики](RESULTS.md)
 
 ## Данные
 
-Скачайте папки `mag_datas` и `poses` из [основной поставки Mag4D](https://drive.google.com/drive/folders/1YgUxenHZjgz9bjAwdhSYjNauoHeONKDN?usp=drive_link). В каждой нужны 14 файлов из [списка проходов](reference/split.csv) с расширением `.csv`. Для этого опыта достаточно 28 CSV. Фотографии и записи ROS 2 не требуются.
+Скачайте [Mag4D с Google Drive](https://drive.google.com/drive/folders/1YgUxenHZjgz9bjAwdhSYjNauoHeONKDN?usp=drive_link). По умолчанию каталог Mag4D лежит рядом с каталогом репозитория. Другой путь можно указать в файле `.env` по образцу [.env.example](.env.example).
 
-```text
-рабочий каталог/
-├── Mag4D/
-│   ├── mag_datas/campus_day_fwd_01.csv
-│   ├── poses/campus_day_fwd_01.csv
-│   └── …
-└── magnetic-anomaly-navigation/
-    └── compose.yaml
-```
+- В `mag_datas` и `poses` нужны по 14 CSV из [списка проходов](reference/split.csv).
+- В `bags/<полное имя прохода>/` нужны файл DB3 и metadata.yaml для F9, FN, RN, C10, CN, RX и L3. Если в `output/imu` уже есть соответствующие NPY из тех же записей, извлечение пропустит их. Для нового набора укажите пустой каталог через IMU_DIR.
+- Фотографии не нужны.
 
-Если данные находятся в другом месте, скопируйте [.env.example](.env.example) в `.env` рядом с compose.yaml и задайте `MAG4D_DIR` абсолютным путём к папке Mag4D. Docker подключает её только для чтения.
+## Запуск на CPU через Docker Compose
 
-## Запуск
+Выполняйте из корня репозитория. При ошибке остановитесь на этом шаге.
 
-Нужны Docker Compose v2 и Linux-контейнеры x86-64. Расчёт идёт на CPU. Команды выполняются из каталога с compose.yaml. При повторном запуске файлы с теми же именами в output/models и output/results заменяются.
-
-```sh
-docker compose build study
-docker compose run --rm study python study/check.py inputs
+```powershell
+docker compose build study fgo
+docker compose run --rm fgo python -m unittest fgo.test_engine -v
 docker compose run --rm study
+docker compose run --rm study python fusion/extract.py
+docker compose run --rm fgo
+docker compose run --rm study python study/score.py --with-graph
 docker compose run --rm study python study/check.py results
 ```
 
-Первая проверка сверяет [SHA-256 входных CSV](study/mag4d.sha256). Затем контейнер обучает модели с seed 17, 42 и 71, строит траектории и считает ошибки через [evo](https://github.com/MichaelGrupp/evo). Последняя команда проверяет число оценок и расчёт среднего и разброса. Она выводит отклонения от [контрольного запуска](reference/docker/study_summary.csv). Расхождение с архивом само по себе не останавливает проверку.
+Команда study сверяет контрольные суммы CSV, обучает модели с seed 17, 42 и 71 и оценивает NCC и STGRL. После извлечения IMU можно предварительно проверить один проход командой `docker compose run --rm fgo python -m fgo.run --run C10 --seed 71`. Для общей таблицы нужен полный запуск fgo. После повторного обучения пересчитайте граф и общую таблицу.
 
-Итоговые таблицы — `output/results/summary.csv`, `per_seed.csv` и `by_run.csv`. Траектории в формате TUM лежат в `output/results/tum/`. Чтобы пересчитать метрики по готовым прогнозам, выполните `docker compose run --rm study python study/score.py`.
+## Источники
 
-## Дополнительные эксперименты
+- [Статья о Mag4D](https://arxiv.org/abs/2607.21986) и [страница набора данных](https://mag4d-dataset.github.io/Mag4d-Dataset/).
+- [Skog и др.](https://arxiv.org/abs/2602.14181) о локализации по пространственным изменениям поля.
+- [Saltus и др.](https://repository.library.noaa.gov/view/noaa/55655) о магнитных картах.
+- [GTSAM](https://github.com/borglab/gtsam) и [evo](https://github.com/MichaelGrupp/evo).
 
-- [Инерциальная навигация](NAVIGATION.md) — один и три ESKF. [Два режима](NAVIGATION.md#откуда-берутся-начальные-координаты-и-курс) различаются тем, получает ли робот начальные координаты и курс или определяет их по магнитной карте. Для извлечения IMU нужны записи ROS 2.
-- [Факторный граф GTSAM](fgo/README.md) и [отбор магнитных привязок](fgo/ANCHORS.md) — опыты с одним seed.
-- [Помехи двигателя](motor_filter/README.md) — отдельная проверка на синтетической помехе.
-
-## Статьи и материалы
-
-- [Nayak, Ju, Kim. Mag4D-SLAM Dataset](https://arxiv.org/abs/2607.21986) и [страница датасета](https://mag4d-dataset.github.io/Mag4d-Dataset/) — датчики, маршруты и получение эталонных поз.
-- [Luo и др. STGRL](https://doi.org/10.1088/1361-6501/ad8cf5) — двухэтапная локализация по магнитным последовательностям.
-- [Skog и др. Magnetic-Field-Based Localization Using Spatial Field Variations](https://arxiv.org/abs/2602.14181) — модели измерений и методы фильтрации.
-- [Saltus и др. Magnetic Maps and Models for Alternative Navigation](https://repository.library.noaa.gov/view/noaa/55655) — геомагнитные карты.
-- [Gnadt и др. Derivation and Extensions of the Tolles–Lawson Model](https://arxiv.org/abs/2212.09899) — компенсация помех носителя.
-
-Отчёт в работе. [PDF](report.pdf) и [исходник XeLaTeX](report.tex) относятся к черновой версии. Актуальные численные результаты приведены в [таблицах экспериментов](RESULTS.md).
+Предыдущие эксперименты и черновик отчёта сохранены в ветке `research`.

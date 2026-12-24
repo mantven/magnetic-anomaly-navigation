@@ -25,5 +25,5 @@ def extract(k):
     print('done',k,len(a),np.median(np.diff(a[:,0])),flush=True)
 if __name__=='__main__':
     (HERE/'imu').mkdir(exist_ok=True)
-    for k in TRAIN+['F8']+TEST:
+    for k in TEST:
         if not (HERE/'imu'/(k+'.npy')).exists():extract(k)

@@ -3,13 +3,13 @@ import numpy as np, joblib, torch
 from data import TRAIN,VALID,TEST,DATA,windows,normalize,robust_raw,features,load
 from network import Encoder,embed
 from train import search,write
-from baselines import standard,particles
 from threadpoolctl import threadpool_limits
 from time import perf_counter as clock
 RESULT=D/'results'
 RESULT.mkdir(exist_ok=True)
 def ncc(x):
-    return standard(x).reshape(len(x),-1)/np.sqrt(np.float32(x.shape[1]*x.shape[2]))
+    standardized = (x-x.mean(1,keepdims=True))/np.maximum(x.std(1,keepdims=True),1e-6)
+    return standardized.reshape(len(x),-1)/np.sqrt(np.float32(x.shape[1]*x.shape[2]))
 def query(k):
     # Timestamps and four magnetic channels only.
     v=np.loadtxt(DATA/'mag_datas'/(k+'.csv'),skiprows=1,usecols=(0,4,5,6,7),delimiter=',')
@@ -45,12 +45,7 @@ def main():
                 z=embed(net,x) if meth=='STGRL' else ncc(mag)
                 idx,count=search(z,bank,m['cells'],top)
                 cost=clock()-start
-                # Additional comparison with the same bootstrap PF and full soft cell prior.
-                sim=z@bank.T
-                scores=sim*3+.25*np.log(.01+prob[:,m['cells']])
-                pf=particles(scores,m['lengths'],seed=seed)
-                for name,ids in [(meth,idx),(meth+'_PF',pf)]:
-                    outputs[name]=np.c_[xy[ids],yaw[ids]]
+                outputs[meth]=np.c_[xy[idx],yaw[idx]]
                 timing.append(dict(seed=seed,run=k,method=meth,n=len(t),epoch=int(m['epoch']),common_s=common,fine_s=cost,ms_per_fix=1000*(common+cost)/len(t)))
             np.savez(RESULT/f'{seed}_{k}.npz',**outputs)
             print(seed,k,len(t),flush=True)

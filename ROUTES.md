@@ -47,6 +47,6 @@
 
 Разделение по записям исключает пересечение соседних окон одной записи между обучением и тестом. Оно позволяет проверить повторную локализацию на знакомой территории. Перенос на другой кампус здесь не измерялся.
 
-[Таблица геометрии](reference/routes.csv) · [Разбиение](reference/split.csv) · [Ошибки по каждому проходу](reference/docker/study_route_summary.csv) · [Скачать записи](https://drive.google.com/drive/folders/1YgUxenHZjgz9bjAwdhSYjNauoHeONKDN?usp=drive_link)
+[Таблица геометрии](reference/routes.csv) · [Разбиение](reference/split.csv) · [Метрики](RESULTS.md) · [Скачать записи](https://drive.google.com/drive/folders/1YgUxenHZjgz9bjAwdhSYjNauoHeONKDN?usp=drive_link)
 
 Схемы и таблицу можно пересобрать командой `python analysis/routes.py --data ../Mag4D` из корня проекта. Нужны NumPy, SciPy и Matplotlib.

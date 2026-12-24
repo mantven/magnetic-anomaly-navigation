@@ -3,21 +3,15 @@ services:
     build: .
     volumes:
       - "${MAG4D_DIR:-../Mag4D}:/work/Mag4D:ro"
-      - ./output/models:/work/study/models
-      - ./reference/docker:/work/reference/docker:ro
-      - ./output/results:/work/study/results
-      - ./output/imu:/work/fusion/imu
-      - ./output/calibration:/work/calibration
-      - ./output/navigation:/work/navigation
-      - ./output/repeatability:/work/repeatability/results
-    command: ["sh", "-ec", "python study/fit.py && python study/predict.py && python study/audit.py && python study/score.py"]
+      - ./output/main/models:/work/study/models
+      - ./output/main/results:/work/study/results
+      - "${IMU_DIR:-./output/imu}:/work/fusion/imu"
+    command: ["sh", "-ec", "python study/check.py inputs && python study/fit.py && python study/predict.py && python study/audit.py && python study/score.py"]
   fgo:
-    profiles: ["fgo"]
     build:
       context: .
       dockerfile: fgo/Dockerfile
     volumes:
       - "${MAG4D_DIR:-../Mag4D}:/work/Mag4D:ro"
-      - ./output/imu:/work/output/imu:ro
-      - ./output/navigation:/work/output/navigation:ro
-      - ./output/fgo:/work/output/fgo
+      - "${IMU_DIR:-./output/imu}:/work/fusion/imu:ro"
+      - ./output/main/results:/work/study/results

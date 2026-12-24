@@ -142,32 +142,19 @@ class Window:
         self.params = gt.LevenbergMarquardtParams()
         self.params.setMaxIterations(6)
 
-    def advance(self, k, state, imu, motion, fix, *, field_factor=None, field_pair=False, mixture=None, adaptive=None):
+    def advance(self, k, state, imu, motion, fix):
         if k != self.right+1:
             raise ValueError('Missing graph frame')
         self.edges[k] = links(k,imu,get(self.values,k-1)[2])
         self.obs[k] = [velocity_factor(k,*motion)]
         if fix is not None:
             self.obs[k].append(magnetic_factor(k,*fix))
-        if mixture is not None:
-            self.obs[k].append(mixture.factor(k))
-        if field_factor is not None:
-            # A delta must leave with the earlier of its two poses.
-            (self.edges if field_pair else self.obs)[k].append(field_factor)
         self.right = k
         insert(self.values,k,state)
         factors = [self.prior]+self.obs[self.left]
         for j in range(self.left+1,k+1):
             factors.extend(self.edges[j]+self.obs[j])
         graph = graph_of(factors)
-        if adaptive is not None:
-            # Condition on IMU and motion only, before adding this observation.
-            prior = gt.LevenbergMarquardtOptimizer(graph,self.values,self.params).optimize()
-            pair = [keys(k-1)[0],keys(k)[0]]
-            P = gt.Marginals(graph,prior).jointMarginalCovariance(pair).fullMatrix().copy()
-            factor = adaptive(prior.atPose3(pair[0]),prior.atPose3(pair[1]),P)
-            self.edges[k].append(factor)
-            graph.add(factor)
         self.values = gt.LevenbergMarquardtOptimizer(graph,self.values,self.params).optimize()
         pose,v,bias = get(self.values,k)
         R = pose.rotation().matrix()
