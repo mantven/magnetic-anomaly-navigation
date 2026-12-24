@@ -12,6 +12,7 @@ RESULT = ROOT/'study'/'results'
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--local',action='store_true',help='Run M0 through M6')
     parser.add_argument('--run',choices=['all',*TEST],default='all')
     parser.add_argument('--seed',type=int,choices=[17,42,71],nargs='+',default=[17,42,71])
     args = parser.parse_args()
@@ -23,6 +24,16 @@ def main():
         first = np.loadtxt(DATA/'poses'/f'{route}.csv',skiprows=10,max_rows=1,delimiter=',')
         start = (first[2:4],first[-1])
         for seed in args.seed:
+            if args.local:
+                from .local import compare
+                folder = RESULT / 'local'
+                with np.load(folder / f'{seed}_{route}.npz') as data:
+                    np.testing.assert_array_equal(times[199::10], data['timestamp'])
+                    results = compare(data, times, imu, start, settings, seed, name)
+                tmp = folder / f'{seed}_{route}_paths.tmp.npz'
+                np.savez(tmp, **results)
+                tmp.replace(folder / f'{seed}_{route}_paths.npz')
+                continue
             with np.load(RESULT/f'{seed}_{route}.npz',allow_pickle=False) as data:
                 np.testing.assert_array_equal(times[199::10],data['timestamp'])
                 outputs = {'timestamp':data['timestamp']}

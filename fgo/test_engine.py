@@ -1,9 +1,23 @@
 import unittest
 import numpy as np
 from .engine import solve
+from .local import Selector
+from scipy.spatial import cKDTree
 
 
 class GraphTest(unittest.TestCase):
+    def test_local_selection(self):
+        tree = cKDTree([[1.,0.], [5.,0.], [6.,0.]])
+        bank = np.array([[0.,1.], [.8,.6], [1.,0.]])
+        query = np.array([[1.,0.]])
+        for mode, expected in zip(("M1","M2","M3","M4","M5","M6"), (5,6,6,6,6,1)):
+            selector = Selector(mode, tree, bank, query)
+            point = selector(0, np.zeros(2), np.eye(2)*4, np.eye(2)*29)
+            np.testing.assert_array_equal(point, [expected,0.])
+        empty = Selector("M1", tree, bank, query)
+        self.assertIsNone(empty(0, np.array([50.,0.]), np.eye(2), np.eye(2)*26))
+        self.assertEqual(empty.count[0], 0)
+
     def test_stationary_and_far_anchor(self):
         times = np.arange(270)*.1
         imu = np.zeros((5404,7))

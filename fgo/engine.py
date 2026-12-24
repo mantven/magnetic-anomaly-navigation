@@ -26,7 +26,7 @@ def motion_obs(std,w,bg):
     return np.array([speed,0.,0.]),np.array([.85,.35,.42])
 
 
-def solve(times,imu,anchors,start,*,lag,sigma,gate,interval):
+def solve(times,imu,anchors,start,*,lag,sigma,gate,interval,select=None):
     stamps = times[9::10]
     n = len(stamps)-19
     if n<1 or anchors.shape!=(n,2) or lag<1 or interval<1 or sigma<=0 or gate<=0:
@@ -53,14 +53,18 @@ def solve(times,imu,anchors,start,*,lag,sigma,gate,interval):
         t = k-19
         fix = None
         if t>=0 and t-last>=interval:
-            xy = anchors[t]-origin
-            r = xy-state[0][:2]
-            S = state[-1][:2,:2]+np.eye(2)*sigma**2
-            nis[t] = r @ np.linalg.solve(S,r)
-            if nis[t]<=gate:
-                fix = (xy,sigma)
-                accepted[t] = True
-                last = t
+            forecast = state[0][:2]
+            covariance = state[-1][:2,:2]
+            S = covariance + np.eye(2)*sigma**2
+            candidate = anchors[t] if select is None else select(t, origin+forecast, covariance, S)
+            if candidate is not None:
+                xy = candidate-origin
+                r = xy-forecast
+                nis[t] = r @ np.linalg.solve(S,r)
+                if nis[t]<=gate:
+                    fix = (xy,sigma)
+                    accepted[t] = True
+                    last = t
         samples = imu[end[k-1]:end[k]+1]
         i = k*10-1
         state = window.advance(k,state,samples,motion_obs(steps[4][i],steps[5][i],state[3]),fix)

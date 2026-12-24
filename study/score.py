@@ -38,8 +38,14 @@ def metrics(vals):
     e=vals[0]
     return dict(n=len(e),mean_abs_m=e.mean(),median_m=np.median(e),p95_m=np.percentile(e,95),within10_pct=100*np.mean(e<=10),
         ape_rmse_m=np.sqrt(np.mean(e**2)),rpe1_rmse_m=np.sqrt(np.mean(vals[1]**2)),rpe10_rmse_m=np.sqrt(np.mean(vals[2]**2)))
-def main(with_graph):
+def main(with_graph, local=False):
+    global RESULT, TRAJ
     methods = ('NCC','STGRL','NCC_FGO','STGRL_FGO') if with_graph else ('NCC','STGRL')
+    if local:
+        RESULT = RESULT / 'local'
+        TRAJ = RESULT / 'tum'
+        TRAJ.mkdir(exist_ok=True)
+        methods = tuple(f'M{i}' for i in range(7))
     grouped={};by_run=[]
     for k in TEST:
         raw=np.loadtxt(DATA/'poses'/(k+'.csv'),skiprows=1,delimiter=',')[199::10]
@@ -50,6 +56,17 @@ def main(with_graph):
             grouped.setdefault((meth,seed),[]).append(val)
             by_run.append(dict(method=meth,seed=seed,run=k,**metrics(val)))
         for seed in SEEDS:
+            if local:
+                with np.load(RESULT / f'{seed}_{k}_paths.npz') as z:
+                    np.testing.assert_array_equal(t, z['timestamp'])
+                    with np.load(RESULT.parent / f'{seed}_{k}_fgo.npz') as original:
+                        np.testing.assert_allclose(z['M0'], original['STGRL_FGO'], rtol=0, atol=1e-5)
+                    for method in methods:
+                        add(method, seed, z[method])
+                        row = by_run[-1]
+                        row['fixes'] = int(z[method+'_accepted'].sum())
+                        row['empty'] = int((z[method+'_count']==0).sum()) if method!='M0' else 0
+                continue
             with np.load(RESULT/f'{seed}_{k}.npz') as z:
                 anchors = {m:z[m][:,:2] for m in methods[:2]}
                 np.testing.assert_array_equal(t,z['timestamp'])
@@ -85,5 +102,8 @@ def main(with_graph):
     write('versions',[{k:version(k) for k in ['evo','numpy','torch','scipy','scikit-learn']}])
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--with-graph', action='store_true')
-    main(parser.parse_args().with_graph)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--with-graph', action='store_true')
+    modes.add_argument('--local', action='store_true')
+    args = parser.parse_args()
+    main(args.with_graph, args.local)
