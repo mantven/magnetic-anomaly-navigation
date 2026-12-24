@@ -7,7 +7,7 @@ from pathlib import Path
 from statistics import mean, stdev
 
 ROOT = Path(__file__).resolve().parents[1]
-METHODS = ('NCC','STGRL','NCC_PF','STGRL_PF','NCC_FGO','STGRL_FGO')
+METHODS = ('NCC','STGRL','NCC_FGO','STGRL_FGO','NCC_PF_FGO','STGRL_PF_FGO')
 METRICS = ('mean_abs_m','median_m','p95_m','within10_pct',
            'ape_rmse_m','rpe1_rmse_m','rpe10_rmse_m')
 

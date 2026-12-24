@@ -16,8 +16,8 @@ from repeatability.common import names, TEST
 
 ROOT = Path(__file__).resolve().parent / "results"
 COLORS = {"NCC": "#ad4915", "STGRL": "#1661ae",
-          "NCC_PF": "#996700", "STGRL_PF": "#335562",
-          "NCC_FGO": "#893a9e", "STGRL_FGO": "#00765f"}
+          "NCC_FGO": "#893a9e", "STGRL_FGO": "#00765f",
+          "NCC_PF_FGO": "#996700", "STGRL_PF_FGO": "#335562"}
 
 
 def load(run, seed):
@@ -74,7 +74,7 @@ def draw(run, seed):
         ax.set_xlabel("X, м")
         ax.set_ylabel("Y, м")
         ax.tick_params(labelsize=8)
-    fig.legend(*overview.get_legend_handles_labels(),loc="outside lower center",ncol=7,fontsize=11)
+    fig.legend(*overview.get_legend_handles_labels(),loc="outside lower center",ncol=4,fontsize=11)
     for ax,title in zip(errors,("APE","RPE за 1 шаг","RPE за 10 шагов")):
         ax.set_xscale("symlog",linthresh=1)
         ax.set(xlim=(0,None),ylim=(0,101),xlabel="Ошибка, м",ylabel="Доля ошибок ≤ X, %")

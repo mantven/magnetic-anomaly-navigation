@@ -40,9 +40,10 @@ def metrics(vals):
         ape_rmse_m=np.sqrt(np.mean(e**2)),rpe1_rmse_m=np.sqrt(np.mean(vals[1]**2)),rpe10_rmse_m=np.sqrt(np.mean(vals[2]**2)))
 def main(with_graph, local=False, soft=False):
     global RESULT, TRAJ
-    methods = ('NCC','STGRL','NCC_PF','STGRL_PF')
+    methods = ('NCC', 'STGRL')
+    sources = ('NCC', 'STGRL', 'NCC_PF', 'STGRL_PF')
     if with_graph:
-        methods += ('NCC_FGO','STGRL_FGO')
+        methods += tuple(source + '_FGO' for source in sources)
     if soft:
         RESULT = RESULT / 'soft'
         TRAJ = RESULT / 'tum'
@@ -87,18 +88,20 @@ def main(with_graph, local=False, soft=False):
                         row['empty'] = int((z[method+'_count']==0).sum()) if method!='M0' else 0
                 continue
             with np.load(RESULT/f'{seed}_{k}.npz') as z:
-                if 'NCC_PF' not in z or 'STGRL_PF' not in z:
+                if with_graph and any(source not in z for source in sources):
                     raise SystemExit('Run python study/predict.py with the current models first')
-                anchors = {m:z[m][:,:2] for m in methods[:2]}
+                anchors = {m:z[m][:,:2] for m in sources} if with_graph else {}
                 np.testing.assert_array_equal(t,z['timestamp'])
-                for meth in methods[:4]:
+                for meth in methods[:2]:
                     add(meth,seed,z[meth])
             if with_graph:
                 with np.load(RESULT/f'{seed}_{k}_fgo.npz') as z:
+                    if 'STGRL_PF_FGO' not in z or 'NCC_PF_FGO' not in z:
+                        raise SystemExit('Recompute all four graph trajectories: docker compose run --rm fgo')
                     for m,xy in anchors.items():
                         np.testing.assert_array_equal(xy,z[m+'_xy'],err_msg='Predictions changed. Run fgo again.')
                     np.testing.assert_array_equal(t,z['timestamp'])
-                    for meth in methods[4:]:
+                    for meth in methods[2:]:
                         add(meth,seed,z[meth])
         print('checked',k,flush=True)
     write('by_run',by_run)

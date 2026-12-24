@@ -42,7 +42,9 @@ def main():
             with np.load(RESULT/f'{seed}_{route}.npz',allow_pickle=False) as data:
                 np.testing.assert_array_equal(times[199::10],data['timestamp'])
                 outputs = {'timestamp':data['timestamp']}
-                for method in ('NCC','STGRL'):
+                for method in ('NCC', 'STGRL', 'NCC_PF', 'STGRL_PF'):
+                    if method not in data:
+                        raise SystemExit('Missing PF anchors. Run python study/predict.py first.')
                     outputs[method+'_xy'] = data[method][:,:2]
                     path,nis,accepted = solve(times,imu,data[method][:,:2],start,**settings)
                     outputs.update({f'{method}_FGO':path,f'{method}_nis':nis,
