@@ -13,6 +13,7 @@ RESULT = ROOT/'study'/'results'
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--vector', action='store_true')
     modes.add_argument('--maps',action='store_true',help='Use matched NIM positions in the common graph')
     modes.add_argument('--implicit',action='store_true',help='Direct neural magnetic map factor')
     modes.add_argument('--soft', action='store_true', help='Compare NCC and STGRL with M5')
@@ -58,10 +59,13 @@ def main():
                 np.savez(tmp, **results)
                 tmp.replace(folder / f'{seed}_{route}_paths.npz')
                 continue
-            with np.load(RESULT/f'{seed}_{route}.npz',allow_pickle=False) as data:
+            folder = RESULT/'vector' if args.vector else RESULT
+            sources = (('NCC_VECTOR','NIM_VECTOR','STGRL','NCC_VECTOR_PF','STGRL_PF')
+                       if args.vector else ('NCC','STGRL','NCC_PF','STGRL_PF'))
+            with np.load(folder/f'{seed}_{route}.npz',allow_pickle=False) as data:
                 np.testing.assert_array_equal(times[199::10],data['timestamp'])
                 outputs = {'timestamp':data['timestamp']}
-                for method in ('NCC', 'STGRL', 'NCC_PF', 'STGRL_PF'):
+                for method in sources:
                     if method not in data:
                         raise SystemExit('Missing PF anchors. Run python study/predict.py first.')
                     outputs[method+'_xy'] = data[method][:,:2]
@@ -69,7 +73,7 @@ def main():
                     outputs.update({f'{method}_FGO':path,f'{method}_nis':nis,
                                     f'{method}_accepted':accepted})
                     print(seed,name,method,int(accepted.sum()),len(accepted),flush=True)
-            out = RESULT/f'{seed}_{route}_fgo.npz'
+            out = folder/f'{seed}_{route}_fgo.npz'
             tmp = out.with_suffix('.tmp.npz')
             np.savez(tmp,**outputs)
             tmp.replace(out)

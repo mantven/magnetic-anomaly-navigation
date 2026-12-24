@@ -65,7 +65,7 @@ def draw(run, seed):
             e = np.sort(measure(ref,tr,delta))
             target.step(e,100*np.arange(1,len(e)+1)/len(e),where="post",color=color,lw=2)
             if delta == 0:
-                ax.set_title(f"{method.replace('_',' + ')}   ·   медиана {np.median(e):.1f} м",
+                ax.set_title(f"{method.replace('_VECTOR_FGO','_FGO').replace('_VECTOR_PF','_PF').replace('_',' + ')}   ·   медиана {np.median(e):.1f} м",
                              color=color, fontsize=11, weight="bold")
     for ax in [overview,*panels]:
         plot.traj(ax,plot.PlotMode.xy,ref,style="--",color="#151f29")
@@ -89,9 +89,14 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--implicit", action="store_true")
     mode.add_argument("--maps", action="store_true")
+    mode.add_argument("--vector", action="store_true")
     mode.add_argument("--ablation", action="store_true")
     parser.add_argument("--seed",type=int,nargs="+",choices=[17,42,71],default=[71])
     args = parser.parse_args()
+    if args.vector:
+        ROOT = ROOT / "vector"
+        COLORS = {"NCC_VECTOR_FGO":"#ad4915", "NIM_VECTOR_FGO":"#893a9e", "STGRL_FGO":"#1661ae",
+                  "NCC_VECTOR_PF_FGO":"#00846a", "STGRL_PF_FGO":"#cd2749"}
     if args.ablation:
         ROOT = ROOT / "ablation"
         COLORS = {"NCC_SCALAR":"#ad4915", "NIM_SCALAR":"#893a9e", "NCC_VECTOR":"#1661ae",

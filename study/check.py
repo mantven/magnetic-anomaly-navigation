@@ -36,9 +36,13 @@ def read(path):
         return list(csv.DictReader(f))
 
 
-def check_results(maps=False, ablation=False):
+def check_results(maps=False, ablation=False, vector=False):
     folder = ROOT/'study'/'results'
     methods = METHODS
+    if vector:
+        folder = folder/'vector'
+        sources = ('NCC_VECTOR','NIM_VECTOR','STGRL','NCC_VECTOR_PF','STGRL_PF')
+        methods = tuple(m+'_FGO' for m in sources)
     if ablation:
         folder = folder/'ablation'
         methods = ('NCC_VECTOR','NCC_SCALAR','NIM_SCALAR','NIM_VECTOR','STGRL')
@@ -69,9 +73,9 @@ def check_results(maps=False, ablation=False):
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('stage',choices=['inputs','results','maps','ablation'])
+    parser.add_argument('stage',choices=['inputs','results','maps','ablation','vector'])
     args = parser.parse_args()
     if args.stage == 'inputs':
         check_inputs()
     else:
-        check_results(args.stage == 'maps', args.stage == 'ablation')
+        check_results(args.stage == 'maps', args.stage == 'ablation', args.stage == 'vector')
