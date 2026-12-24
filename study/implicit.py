@@ -16,8 +16,10 @@ def samples(route):
 def train(seed, xy, field, vx, vy, folder):
     torch.manual_seed(seed)
     center = xy.mean(axis=0)
-    offset = np.median(field)
-    scale = max(np.std(field), 1e-6)
+    vector = field.ndim == 2
+    channels = field.shape[1] if vector else 1
+    offset = np.median(field, axis=0)
+    scale = np.maximum(np.std(field, axis=0), 1e-6)
     # Random plane waves with wavelengths from 4 to 256 metres.
     rng = np.random.default_rng(seed)
     angles = rng.uniform(0, 2*np.pi, 96)
@@ -29,18 +31,18 @@ def train(seed, xy, field, vx, vy, folder):
         return torch.tensor(np.hstack([np.sin(phase), np.cos(phase)]), dtype=torch.float32)
 
     x, valid = features(xy), features(vx)
-    target = torch.tensor((field-offset)/scale, dtype=torch.float32)
-    model = nn.Sequential(nn.Linear(x.shape[1],64), nn.Tanh(), nn.Linear(64,1))
+    target = torch.tensor((field-offset)/scale, dtype=torch.float32).reshape(-1,channels)
+    model = nn.Sequential(nn.Linear(x.shape[1],64), nn.Tanh(), nn.Linear(64,channels))
     opt = torch.optim.AdamW(model.parameters(), lr=.002)
     best = float('inf')
     for epoch in range(1,41):
         for idx in torch.randperm(len(x)).split(1024):
-            loss = nn.functional.smooth_l1_loss(model(x[idx]).flatten(),target[idx],beta=.3)
+            loss = nn.functional.smooth_l1_loss(model(x[idx]),target[idx],beta=.3)
             opt.zero_grad()
             loss.backward()
             opt.step()
         with torch.no_grad():
-            residual = model(valid).flatten().numpy()*scale + offset - vy
+            residual = model(valid).numpy()*scale + offset - vy.reshape(-1,channels)
             mae = np.abs(residual).mean()
             if mae < best:
                 best = mae
@@ -48,8 +50,8 @@ def train(seed, xy, field, vx, vy, folder):
                               sigma=max(np.sqrt(np.mean(residual**2)),1e-3),
                               w=model[0].weight.numpy().astype(float),
                               b=model[0].bias.numpy().astype(float),
-                              out=model[2].weight.numpy().flatten().astype(float)*scale,
-                              offset=float(model[2].bias.item())*scale+offset)
+                              out=(model[2].weight.numpy().astype(float).T*scale).squeeze(),
+                              offset=(model[2].bias.numpy().astype(float)*scale+offset).squeeze())
     if not np.isfinite(best):
         raise ValueError('Non-finite validation error')
     tmp = folder/f'map_{seed}.tmp.npz'

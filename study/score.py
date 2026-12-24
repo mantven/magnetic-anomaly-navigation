@@ -39,12 +39,17 @@ def metrics(vals):
     e=vals[0]
     return dict(n=len(e),mean_abs_m=e.mean(),median_m=np.median(e),p95_m=np.percentile(e,95),within10_pct=100*np.mean(e<=10),
         ape_rmse_m=np.sqrt(np.mean(e**2)),rpe1_rmse_m=np.sqrt(np.mean(vals[1]**2)),rpe10_rmse_m=np.sqrt(np.mean(vals[2]**2)))
-def main(with_graph, local=False, soft=False, implicit=False, maps=False):
+def main(with_graph, local=False, soft=False, implicit=False, maps=False, ablation=False):
     global RESULT, TRAJ
     methods = ('NCC', 'STGRL')
     sources = ('NCC', 'STGRL', 'NCC_PF', 'STGRL_PF')
     if with_graph:
         methods += tuple(source + '_FGO' for source in sources)
+    if ablation:
+        RESULT = RESULT/'ablation'
+        TRAJ = RESULT/'tum'
+        TRAJ.mkdir(exist_ok=True, parents=True)
+        methods = ('NCC_VECTOR','NCC_SCALAR','NIM_SCALAR','NIM_VECTOR','STGRL')
     if maps:
         digests = {s:hashlib.sha256((RESULT/'implicit'/f'map_{s}.npz').read_bytes()).hexdigest()
                    for s in SEEDS}
@@ -79,6 +84,12 @@ def main(with_graph, local=False, soft=False, implicit=False, maps=False):
             grouped.setdefault((meth,seed),[]).append(val)
             by_run.append(dict(method=meth,seed=seed,run=k,**metrics(val)))
         for seed in SEEDS:
+            if ablation:
+                with np.load(RESULT/f'{seed}_{k}.npz') as data:
+                    np.testing.assert_array_equal(t, data['timestamp'])
+                    for method in methods:
+                        add(method, seed, data[method])
+                continue
             if maps:
                 for folder, labels in ((RESULT.parent, ('NCC','STGRL')), (RESULT, ('NIM',))):
                     with np.load(folder/f'{seed}_{k}.npz') as direct, np.load(
@@ -175,5 +186,6 @@ if __name__=='__main__':
     modes.add_argument('--soft', action='store_true')
     modes.add_argument('--implicit', action='store_true')
     modes.add_argument('--maps', action='store_true')
+    modes.add_argument('--ablation', action='store_true')
     args = parser.parse_args()
-    main(args.with_graph, args.local, args.soft, args.implicit, args.maps)
+    main(args.with_graph, args.local, args.soft, args.implicit, args.maps, args.ablation)

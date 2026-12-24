@@ -36,16 +36,19 @@ def read(path):
         return list(csv.DictReader(f))
 
 
-def check_results(maps=False):
+def check_results(maps=False, ablation=False):
     folder = ROOT/'study'/'results'
     methods = METHODS
+    if ablation:
+        folder = folder/'ablation'
+        methods = ('NCC_VECTOR','NCC_SCALAR','NIM_SCALAR','NIM_VECTOR','STGRL')
     if maps:
         folder = folder/'maps'
         methods = ('NCC','NIM','STGRL','NCC_FGO','NIM_FGO','STGRL_FGO')
     rows = read(folder/'per_seed.csv')
     summary = read(folder/'summary.csv')
-    if len(rows)!=18 or len(summary)!=6:
-        raise SystemExit('Expected 18 runs and 6 summary rows')
+    if len(rows)!=3*len(methods) or len(summary)!=len(methods):
+        raise SystemExit(f'Expected three runs for each of {len(methods)} methods')
     for method in methods:
         runs = [r for r in rows if r['method']==method]
         if sorted(int(r['seed']) for r in runs)!=[17,42,71]:
@@ -66,9 +69,9 @@ def check_results(maps=False):
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('stage',choices=['inputs','results','maps'])
+    parser.add_argument('stage',choices=['inputs','results','maps','ablation'])
     args = parser.parse_args()
     if args.stage == 'inputs':
         check_inputs()
     else:
-        check_results(args.stage == 'maps')
+        check_results(args.stage == 'maps', args.stage == 'ablation')

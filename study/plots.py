@@ -89,8 +89,13 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--implicit", action="store_true")
     mode.add_argument("--maps", action="store_true")
+    mode.add_argument("--ablation", action="store_true")
     parser.add_argument("--seed",type=int,nargs="+",choices=[17,42,71],default=[71])
     args = parser.parse_args()
+    if args.ablation:
+        ROOT = ROOT / "ablation"
+        COLORS = {"NCC_SCALAR":"#ad4915", "NIM_SCALAR":"#893a9e", "NCC_VECTOR":"#1661ae",
+                  "NIM_VECTOR":"#00765f", "STGRL":"#cd2749"}
     if args.maps:
         ROOT = ROOT / "maps"
         COLORS = {"NCC":"#ad4915", "NCC_FGO":"#893a9e", "NIM":"#cd2749",
