@@ -2,10 +2,25 @@ import unittest
 import numpy as np
 from .engine import solve
 from .local import Selector
+from .implicit import Field
 from scipy.spatial import cKDTree
 
 
 class GraphTest(unittest.TestCase):
+    def test_field_gradient_and_support(self):
+        rng = np.random.default_rng(42)
+        model = dict(xy=np.zeros((1,2)), center=np.zeros(2), sigma=1.,
+                     wave=rng.normal(size=(2,4)), w=rng.normal(size=(5,8)),
+                     b=rng.normal(size=5), out=rng.normal(size=5), offset=30.)
+        field = Field(model, np.array([30.]))
+        point = np.array([1.,2.])
+        step = 1e-5
+        numerical = [(field.evaluate(point+d)[0]-field.evaluate(point-d)[0])/(2*step)
+                     for d in np.eye(2)*step]
+        np.testing.assert_allclose(field.evaluate(point)[1], numerical, atol=1e-7)
+        factor, _ = field.factor(0, 0, (np.zeros(3), np.eye(15)), np.array([6.,0.]))
+        self.assertIsNone(factor)
+
     def test_local_selection(self):
         tree = cKDTree([[1.,0.], [5.,0.], [6.,0.]])
         bank = np.array([[0.,1.], [.8,.6], [1.,0.]])

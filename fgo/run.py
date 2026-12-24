@@ -13,6 +13,7 @@ RESULT = ROOT/'study'/'results'
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--implicit',action='store_true',help='Direct neural magnetic map factor')
     modes.add_argument('--soft', action='store_true', help='Compare NCC and STGRL with M5')
     modes.add_argument('--local',action='store_true',help='Run M0 through M6')
     parser.add_argument('--run',choices=['all',*TEST],default='all')
@@ -26,6 +27,11 @@ def main():
         first = np.loadtxt(DATA/'poses'/f'{route}.csv',skiprows=10,max_rows=1,delimiter=',')
         start = (first[2:4],first[-1])
         for seed in args.seed:
+            if args.implicit:
+                from .implicit import run
+                run(RESULT/'implicit', seed, route, DATA/'mag_datas'/f'{route}.csv',
+                    times, imu, start, settings)
+                continue
             if args.local or args.soft:
                 from .local import compare
                 folder = RESULT / 'local'

@@ -1,5 +1,6 @@
 from fit import *
 import argparse
+import hashlib
 import numpy as np,csv
 from scipy.spatial.transform import Rotation
 from evo.core import metrics as em
@@ -38,12 +39,19 @@ def metrics(vals):
     e=vals[0]
     return dict(n=len(e),mean_abs_m=e.mean(),median_m=np.median(e),p95_m=np.percentile(e,95),within10_pct=100*np.mean(e<=10),
         ape_rmse_m=np.sqrt(np.mean(e**2)),rpe1_rmse_m=np.sqrt(np.mean(vals[1]**2)),rpe10_rmse_m=np.sqrt(np.mean(vals[2]**2)))
-def main(with_graph, local=False, soft=False):
+def main(with_graph, local=False, soft=False, implicit=False):
     global RESULT, TRAJ
     methods = ('NCC', 'STGRL')
     sources = ('NCC', 'STGRL', 'NCC_PF', 'STGRL_PF')
     if with_graph:
         methods += tuple(source + '_FGO' for source in sources)
+    if implicit:
+        RESULT = RESULT / 'implicit'
+        TRAJ = RESULT / 'tum'
+        TRAJ.mkdir(exist_ok=True, parents=True)
+        methods = ('NCC_FGO','STGRL_FGO','NCC_PF_FGO','STGRL_PF_FGO','NIM_FGO')
+        digests = {s:hashlib.sha256((RESULT/f'map_{s}.npz').read_bytes()).hexdigest()
+                   for s in SEEDS}
     if soft:
         RESULT = RESULT / 'soft'
         TRAJ = RESULT / 'tum'
@@ -64,6 +72,19 @@ def main(with_graph, local=False, soft=False):
             grouped.setdefault((meth,seed),[]).append(val)
             by_run.append(dict(method=meth,seed=seed,run=k,**metrics(val)))
         for seed in SEEDS:
+            if implicit:
+                with np.load(RESULT / f'{seed}_{k}.npz') as field, np.load(
+                        RESULT.parent / f'{seed}_{k}_fgo.npz') as graph:
+                    if field['digest'].item() != digests[seed]:
+                        raise ValueError(f'Recompute implicit trajectory for {seed} {k}')
+                    for data in (field,graph):
+                        np.testing.assert_array_equal(t, data['timestamp'])
+                    for method in methods:
+                        source = field if method == 'NIM_FGO' else graph
+                        add(method, seed, source[method])
+                        prefix = '' if method == 'NIM_FGO' else method.removesuffix('FGO')
+                        by_run[-1]['fixes'] = int(source[prefix+'accepted'].sum())
+                continue
             if soft:
                 with np.load(RESULT / f'{seed}_{k}_paths.npz') as paths, \
                      np.load(RESULT.parent / f'{seed}_{k}_fgo.npz') as graph, \
@@ -130,5 +151,6 @@ if __name__=='__main__':
     modes.add_argument('--with-graph', action='store_true')
     modes.add_argument('--local', action='store_true')
     modes.add_argument('--soft', action='store_true')
+    modes.add_argument('--implicit', action='store_true')
     args = parser.parse_args()
-    main(args.with_graph, args.local, args.soft)
+    main(args.with_graph, args.local, args.soft, args.implicit)

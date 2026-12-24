@@ -53,7 +53,7 @@ def draw(run, seed):
                  fontsize=17, weight="bold")
     overview = fig.add_subplot(grid[:3,:2])
     overview.set_title("Все методы и эталон", weight="bold")
-    panels = [fig.add_subplot(grid[i//2,2+i%2]) for i in range(6)]
+    panels = [fig.add_subplot(grid[i//2,2+i%2]) for i in range(len(COLORS))]
     bottom = grid[3,:].subgridspec(1,3)
     errors = [fig.add_subplot(bottom[j]) for j in range(3)]
     for ax,(method,color) in zip(panels,COLORS.items()):
@@ -84,9 +84,15 @@ def draw(run, seed):
 
 
 def main():
+    global ROOT, COLORS
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--implicit", action="store_true")
     parser.add_argument("--seed",type=int,nargs="+",choices=[17,42,71],default=[71])
     args = parser.parse_args()
+    if args.implicit:
+        ROOT = ROOT / "implicit"
+        COLORS = {k:v for k,v in COLORS.items() if k.endswith("_FGO")}
+        COLORS["NIM_FGO"] = "#d42b48"
     plt.rcParams.update({"font.family":"DejaVu Sans","axes.facecolor":"#f6f8fa",
                          "axes.grid":True,"grid.color":"#dce2e8","grid.linewidth":.6})
     for seed in args.seed:
@@ -98,7 +104,7 @@ def main():
                 break
             except FileExistsError:
                 continue
-        print(f"Output: output/main/results/plots/{folder.name}", flush=True)
+        print(f"Output: {folder}", flush=True)
         with PdfPages(folder / "comparison.pdf") as pdf:
             for run in TEST:
                 fig = draw(run,seed)

@@ -26,13 +26,15 @@ def motion_obs(std,w,bg):
     return np.array([speed,0.,0.]),np.array([.85,.35,.42])
 
 
-def solve(times,imu,anchors,start,*,lag,sigma,gate,interval,select=None):
+def solve(times,imu,anchors,start,*,lag,sigma,gate,interval,select=None,field=None):
     stamps = times[9::10]
     n = len(stamps)-19
-    if n<1 or anchors.shape!=(n,2) or lag<1 or interval<1 or sigma<=0 or gate<=0:
+    observations = anchors if field is None else field.values
+    expected = (n,2) if field is None else (n,)
+    if n<1 or observations.shape!=expected or lag<1 or interval<1 or sigma<=0 or gate<=0:
         raise ValueError('Invalid anchors or graph settings')
     if (imu.ndim!=2 or imu.shape[1]!=7
-            or not all(np.isfinite(a).all() for a in (times,imu,anchors))
+            or not all(np.isfinite(a).all() for a in (times,imu,observations))
             or np.any(np.diff(imu[:,0])<0) or np.any(abs(np.diff(times)-.1)>.01)):
         raise ValueError('Invalid magnetometer or IMU sampling')
     end = np.searchsorted(imu[:,0],stamps,side='right')-1
@@ -52,7 +54,12 @@ def solve(times,imu,anchors,start,*,lag,sigma,gate,interval,select=None):
         state,_ = stream.send(state)
         t = k-19
         fix = None
-        if t>=0 and t-last>=interval:
+        if t>=0 and t-last>=interval and field is not None:
+            fix, nis[t] = field.factor(k, t, state, origin)
+            if fix is not None:
+                accepted[t] = True
+                last = t
+        elif t>=0 and t-last>=interval:
             forecast = state[0][:2]
             covariance = state[-1][:2,:2]
             S = covariance + np.eye(2)*sigma**2

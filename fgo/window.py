@@ -148,7 +148,7 @@ class Window:
         self.edges[k] = links(k,imu,get(self.values,k-1)[2])
         self.obs[k] = [velocity_factor(k,*motion)]
         if fix is not None:
-            self.obs[k].append(magnetic_factor(k,*fix))
+            self.obs[k].append(fix if isinstance(fix, gt.CustomFactor) else magnetic_factor(k,*fix))
         self.right = k
         insert(self.values,k,state)
         factors = [self.prior]+self.obs[self.left]
