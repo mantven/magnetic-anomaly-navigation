@@ -11,6 +11,12 @@
 \setlength{\emergencystretch}{2em}
 \newcommand{\head}[1]{\par\medskip\noindent\textbf{\large #1}\par\smallskip}
 \newcommand{\capline}[1]{\par\noindent\makebox[\linewidth]{#1}\par}
+\newcommand{\rowsfile}{methods.tex}
+\newcommand{\chartfile}{../figures/error_distribution.png}
+\IfFileExists{../output/main/results/plots/methods.tex}{%
+  \renewcommand{\rowsfile}{../output/main/results/plots/methods.tex}%
+  \renewcommand{\chartfile}{../output/main/results/plots/error_distribution.png}%
+}{}
 \begin{document}
 \thispagestyle{empty}
 \capline{\textbf{\large НАВИГАЦИЯ ПО МАГНИТНОМУ ПОЛЮ ЗЕМЛИ}}
@@ -46,33 +52,25 @@
 \newpage
 \linespread{1.18}\selectfont
 \head{3\quad Результаты эксперимента}
-Для каждой серии предусмотрено три запуска с начальными значениями генератора 17, 42 и 71. В каждом запуске сравнивались 6718 положений на одинаковых отметках времени. Для вариантов с графом начальные координаты и курс взяты из десятого отсчёта эталона. Первая оцениваемая точка соответствует концу первого окна длиной 20~с. Траектории сравнивались в исходных координатах на плоскости.
+Каждый метод запускали трижды с начальными значениями генератора 17, 42 и 71. В каждом запуске сравнивались 6718 положений на одинаковых отметках времени. Для вариантов с графом начальные координаты и курс взяты из десятого отсчёта эталона. Первая оцениваемая точка соответствует концу первого окна длиной 20~с. Траектории сравнивались в исходных координатах на плоскости.
 
 Для каждого момента ошибка равна расстоянию до эталона на плоскости
 \[e_i=\sqrt{(\hat x_i-x_i)^2+(\hat y_i-y_i)^2}.\]
 Основная метрика статьи [4] — средняя абсолютная ошибка положения $\sum_i e_i/N$. Библиотека evo [8] также вычисляет абсолютную ошибку траектории (APE) и ошибку относительного перемещения (RPE) через 1 и 10 шагов, примерно 1 и 10~с. Для APE и RPE приведены среднеквадратические значения (RMSE). Пары точек для RPE берутся внутри одного прохода.
 
 \medskip\noindent Таблица 1 — Среднее и стандартное отклонение по трём запускам, м\par
-{\fontsize{10.5}{13}\selectfont\setlength{\tabcolsep}{2pt}
+{\fontsize{10.95}{13}\selectfont\setlength{\tabcolsep}{2pt}
 \noindent\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
 \hline
 Метод & Средняя & Медиана & APE & RPE (1) & RPE (10)\\\hline
-\IfFileExists{../output/main/results/plots/methods.tex}{\input{../output/main/results/plots/methods.tex}}{%
-NCC &142,73±1,79&64,36±2,24&211,37±2,09&157,87±1,75&221,38±2,20\\
-STGRL &126,78±2,79&50,17±3,27&195,74±2,73&150,14±3,01&202,22±4,44\\
-NCC + PF & \multicolumn{5}{c}{Ожидается расчёт на текущей карте}\\
-STGRL + PF & \multicolumn{5}{c}{Ожидается расчёт на текущей карте}\\
-NCC + граф &12,38±3,63&5,61±0,64&21,97±8,59&1,47±0,11&5,24±0,37\\
-STGRL + граф &7,86±0,57&4,44±0,10&11,75±1,38&1,29±0,07&4,55±0,19\\}
-\hline
+\input{\rowsfile}
+
 \end{tabular*}\par}
 \smallskip
-\IfFileExists{../output/main/results/plots/methods.tex}{%
-\capline{\includegraphics[width=.83\linewidth]{../output/main/results/plots/error_distribution.png}}}{%
-\capline{\includegraphics[width=.83\linewidth]{../figures/error_distribution.png}}}
+\capline{\includegraphics[width=.81\linewidth]{\chartfile}}
 \capline{Рисунок 1 — Доля оценок с ошибкой в пределах заданного порога}
 \smallskip
-При поиске только по карте сеть снизила среднюю ошибку на 11,2\,\%. В пределах 10~м оказались лишь 35,1\,\% её оценок. С графом эта доля достигла 75,2\,\% (рисунок 1). При одинаковых начальных данных и графе замена NCC на STGRL снизила среднюю ошибку на 36,5\,\%, а APE RMSE на 46,5\,\%. Разброс в таблице 1 отражает влияние обучения при фиксированном наборе проходов.
+При поиске только по карте сеть снизила среднюю ошибку на 11,2\,\%. У STGRL доля ошибок до 10~м составила 35,1\,\%, с фильтром частиц — 45,1\,\%, с графом — 75,2\,\% (рисунок 1). Граф дополнительно использует IMU и начальную позу. При одинаковых начальных данных и графе замена NCC на STGRL снизила среднюю ошибку на 36,5\,\%, а APE RMSE на 46,5\,\%. В дополнительном опыте (M5) поиск по всей карте со штрафом за удаление от прогноза снизил среднюю ошибку STGRL с 7,86 до 7,33~м, а для NCC она выросла с 12,38 до 12,98~м.
 \newpage
 \linespread{1.16}\selectfont
 \head{4\quad Где возникают ошибки и что можно улучшить}
@@ -87,7 +85,7 @@ STGRL + граф &7,86±0,57&4,44±0,10&11,75±1,38&1,29±0,07&4,55±0,19\\}
 Результаты относятся к знакомому кампусу. На малой высоте влияют даже небольшие изменения положения датчика относительно арматуры. Для проверки устойчивости нужны повторные съёмки на разных высотах и в разные дни с базовой станцией.
 
 \smallskip\capline{\textbf{СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ}}
-{\fontsize{10.5}{12.5}\selectfont\noindent
+{\fontsize{10.95}{12.5}\selectfont\noindent
 1. Skog I. et al. \href{https://arxiv.org/abs/2602.14181}{Magnetic-Field-Based Localization Using Spatial Field Variations}. 2026.\\
 2. Saltus R. et al. \href{https://repository.library.noaa.gov/view/noaa/55655}{Magnetic Maps and Models for Alternative Navigation}. NOAA.\\
 3. NOAA. \href{https://www.ncei.noaa.gov/products/earth-magnetic-model-anomaly-grid-2}{Earth Magnetic Anomaly Grid, EMAG2v3}.\\
